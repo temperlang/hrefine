@@ -53,7 +53,7 @@ public final class Tour {
         if (!url.getScheme().equals("https")) return "refuse: scheme " + url.getScheme();  // snippet: card
         // An IP address isn't a name on the list, however it's written.
         // Each kind is one object, so == works.
-        if (url.getHostKind() != HostKind.domain) {  // snippet: card
+        if (url.getHostKind() != HostKind.getDomain()) {  // snippet: card
             return "refuse: " + url.getHostKind() + " host " + url.getHostname();  // snippet: card
         }  // snippet: card
         if (!ALLOWED.contains(url.getHostname())) return "refuse: host " + url.getHostname();  // snippet: card
@@ -284,11 +284,11 @@ public final class Tour {
 
         // A policy does the checks of section 6 in one call, on the parsed
         // URL. Build it once, a rule at a time, and use it for every URL.
-        // UrlPolicy.fetch, for URLs a server fetches, is https only, strict,
+        // UrlPolicy.getFetch(), for URLs a server fetches, is https only, strict,
         // with no credentials and no private, loopback, or other special
         // addresses or names, and only the scheme's default port; this one
         // adds example.com or its subdomains. Reasons never show credentials.
-        UrlPolicy policy = UrlPolicy.fetch.withSubdomainsOf(List.of("example.com"));  // snippet: policy
+        UrlPolicy policy = UrlPolicy.getFetch().withSubdomainsOf(List.of("example.com"));  // snippet: policy
         List<String> inputs = List.of(
             "https://api.example.com/v1/items",
             "http://example.com/",
@@ -314,7 +314,7 @@ public final class Tour {
         PolicyCheck more = policy.withPorts(List.of(8443)).check("https://example.com:8443/");
         System.out.println("with port 8443: " + (more.getUrl() != null ? more.getUrl().getHref() : "refuse, " + more.toString()));
         try {
-            UrlPolicy.fetch.withHosts(List.of("example.com:443"));
+            UrlPolicy.getFetch().withHosts(List.of("example.com:443"));
             System.out.println("allowlist example.com:443: taken");
         } catch (InvalidPolicyEntry e) {
             System.out.println("allowlist example.com:443: throws");
@@ -336,7 +336,7 @@ public final class Tour {
 
         // Redirect targets: withPathOnly takes only a path, query, or
         // fragment on the base, never another host, however it's written.
-        UrlPolicy redirects = UrlPolicy.any.withBase(site).withPathOnly(true);
+        UrlPolicy redirects = UrlPolicy.getAny().withBase(site).withPathOnly(true);
         for (String target : List.of("/account?tab=2", "//evil.example/", "/\\evil.example", "/\t/evil.example", "https://example.com/")) {
             PolicyCheck result = redirects.check(target);
             System.out.println("next=" + shown(target) + ": " + (result.getUrl() != null ? "redirect to " + result.getUrl().getHref() : "refuse, " + result.toString()));
@@ -349,7 +349,7 @@ public final class Tour {
         // Cyrillic а in xn--pple-43d.com), and escapes of non-ASCII text
         // decoded. Never for security decisions, nor for handing on: use
         // getHref() for those.
-        UrlDisplay display = UrlDisplay.addressBar;  // snippet: display
+        UrlDisplay display = UrlDisplay.getAddressBar();  // snippet: display
         for (String input : List.of(  // snippet: display
                 "https://user@xn--bcher-kva.example/caf%C3%A9?q=%E6%97%A5%E6%9C%AC",  // snippet: display
                 "https://xn--pple-43d.com/",  // snippet: display
