@@ -8,6 +8,9 @@ from temper_core import Pair
 
 from hrefine import (
     HostKind,
+    InvalidHost,
+    InvalidPolicyEntry,
+    InvalidUrl,
     Url,
     UrlDisplay,
     UrlPolicy,
@@ -92,11 +95,12 @@ for text in [
 # whether it would parse, as in JavaScript.
 print(f"nullable parse: {'nothing' if Url.parse('setup.html') is None else 'a URL'}")
 print(f"can parse: {str(Url.can_parse('setup.html')).lower()}")
-# parse_url raises RuntimeError, with no message, so check_url says why.
+# parse_url raises InvalidUrl, with no message, since URLs can hold
+# credentials, so check_url says why.
 try:
     parse_url("setup.html")
     print("throwing parse: parsed")
-except RuntimeError:
+except InvalidUrl:
     print("throwing parse: throws")
 
 section("4. International domain names")
@@ -106,10 +110,8 @@ idn = parse_url("https://Bücher.example/straße?q=ü")
 print(f"hostname: {idn.hostname}")
 print(f"href: {idn.href}")
 for domain in ["Bücher.Example", "faß.de", "☕.example", "xn--tešla"]:
-    try:
-        print(f"to ASCII: {domain} -> {domain_to_ascii(domain)}")
-    except RuntimeError:
-        print(f"to ASCII: {domain} fails")
+    ascii = domain_to_ascii(domain)
+    print(f"to ASCII: {domain} -> {ascii}" if ascii is not None else f"to ASCII: {domain} fails")
 # And back to Unicode, for showing; it never fails. Decide on the ASCII
 # form: the second is a Cyrillic а, not apple.com.
 for domain in ["xn--bcher-kva.example", "xn--pple-43d.com"]:
@@ -187,7 +189,7 @@ for text in ["example.com", "0x7f.1", "exa mple.com"]:
     try:
         host = parse_host(text)
         print(f"host {text}: {host.kind.to_string()} {host.serialized}")
-    except RuntimeError:
+    except InvalidHost:
         print(f"host {text}: not a host")
 
 # A server redirecting to a `next` parameter: resolve it against your own
@@ -279,7 +281,7 @@ print(f"with port 8443: {more.url.href if more.url is not None else 'refuse, ' +
 try:
     UrlPolicy.fetch.with_hosts(["example.com:443"])
     print("allowlist example.com:443: taken")
-except RuntimeError:
+except InvalidPolicyEntry:
     print("allowlist example.com:443: throws")
 
 # Strict mode refuses what the standard accepts but notes as an error, as

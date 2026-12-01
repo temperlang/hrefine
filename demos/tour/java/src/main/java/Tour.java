@@ -13,6 +13,9 @@ import static hrefine.HrefineGlobal.parseUrlSource;
 
 import hrefine.Host;
 import hrefine.HostKind;
+import hrefine.InvalidHost;
+import hrefine.InvalidPolicyEntry;
+import hrefine.InvalidUrl;
 import hrefine.Url;
 import hrefine.UrlPolicy;
 import hrefine.PolicyCheck;
@@ -128,14 +131,13 @@ public final class Tour {
         // only whether it would parse, as in JavaScript.
         System.out.println("nullable parse: " + (Url.parse("setup.html") == null ? "nothing" : "a URL"));
         System.out.println("can parse: " + Url.canParse("setup.html"));
-        // parseUrl throws a plain RuntimeException, with no message, and
-        // catching it catches every other unchecked exception too, so
-        // checkUrl says why. (java.net.URI throws URISyntaxException, with a
-        // reason and an index.)
+        // parseUrl throws InvalidUrl, with no message, since URLs can hold
+        // credentials, so checkUrl says why. (java.net.URI throws
+        // URISyntaxException, with a reason and an index.)
         try {
             parseUrl("setup.html");
             System.out.println("throwing parse: parsed");
-        } catch (RuntimeException e) {
+        } catch (InvalidUrl e) {
             System.out.println("throwing parse: throws");
         }
 
@@ -146,11 +148,8 @@ public final class Tour {
         System.out.println("hostname: " + idn.getHostname());
         System.out.println("href: " + idn.getHref());
         for (String domain : List.of("Bücher.Example", "faß.de", "☕.example", "xn--tešla")) {
-            try {
-                System.out.println("to ASCII: " + domain + " -> " + domainToAscii(domain));
-            } catch (RuntimeException e) {
-                System.out.println("to ASCII: " + domain + " fails");
-            }
+            String ascii = domainToAscii(domain);
+            System.out.println(ascii != null ? "to ASCII: " + domain + " -> " + ascii : "to ASCII: " + domain + " fails");
         }
         // And back to Unicode, for showing; it never fails. Decide on the
         // ASCII form: the second is a Cyrillic а, not apple.com.
@@ -213,7 +212,7 @@ public final class Tour {
             try {
                 Host host = parseHost(input);
                 System.out.println("host " + input + ": " + host.getKind() + " " + host.getSerialized());
-            } catch (RuntimeException e) {
+            } catch (InvalidHost e) {
                 System.out.println("host " + input + ": not a host");
             }
         }
@@ -310,14 +309,14 @@ public final class Tour {
             }  // snippet: policy
         }  // snippet: policy
         // withPorts allows ports beyond the default, and withHosts takes
-        // exact hosts. A bad entry, such as a host with a port, throws,
-        // rather than matching nothing.
+        // exact hosts. A bad entry, such as a host with a port, throws
+        // InvalidPolicyEntry, rather than matching nothing.
         PolicyCheck more = policy.withPorts(List.of(8443)).check("https://example.com:8443/");
         System.out.println("with port 8443: " + (more.getUrl() != null ? more.getUrl().getHref() : "refuse, " + more.toString()));
         try {
             UrlPolicy.fetch.withHosts(List.of("example.com:443"));
             System.out.println("allowlist example.com:443: taken");
-        } catch (RuntimeException e) {
+        } catch (InvalidPolicyEntry e) {
             System.out.println("allowlist example.com:443: throws");
         }
 

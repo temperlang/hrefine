@@ -15,7 +15,7 @@ the case waits for IDNA; and the expected href, origin, protocol, username, pass
 
 `Url.canParse` and `checkUrl` must agree with `parseUrl`, and
 `checkUrl` must say why where parsing fails: a base that doesn't parse
-bubbles, and otherwise the URL fails with at least one error. And each
+throws, and otherwise the URL fails with at least one error. And each
 URL's [strict form](strict.temper.md) must be RFC 3986, and mean the
 same URL. The standard's href is `hrefWithCredentials()`, and `href` and
 `strictHref` must be the same without the credentials
@@ -29,12 +29,12 @@ same URL. The standard's href is `hrefWithCredentials()`, and `href` and
         problem = "canParse disagrees";
       } else if (checked == null) {
         if (!baseFails) {
-          problem = "checkUrl bubbles";
+          problem = "checkUrl throws";
         }
       } else {
         let checkedUrl = checked.url;
         if (baseFails) {
-          problem = "checkUrl doesn't bubble for a bad base";
+          problem = "checkUrl doesn't throw for a bad base";
         } else if (checkedUrl == null) {
           if (url != null) {
             problem = "checkUrl fails";

@@ -34,20 +34,13 @@ struct Pair {
 
 // Results stay Temper's shared strings, as a std::string would copy each.
 static temper::core::Str parse(const Pair& pair) {
-  try {
-    auto url = pair.hasBase ? hrefine::parseUrl(pair.input, pair.base) : hrefine::parseUrl(pair.input);
-    return url->hrefWithCredentials();
-  } catch (...) {
-    return "fail";
-  }
+  auto url = pair.hasBase ? hrefine::parseUrl(pair.input, pair.base) : hrefine::parseUrl(pair.input);
+  return url ? url.value()->hrefWithCredentials() : temper::core::Str("fail");
 }
 
 static temper::core::Str toAscii(const std::string& domain) {
-  try {
-    return hrefine::domainToAscii(domain);
-  } catch (...) {
-    return "fail";
-  }
+  auto ascii = hrefine::domainToAscii(domain);
+  return ascii.has_value ? ascii.value : temper::core::Str("fail");
 }
 
 // Nanoseconds per item, after warming up for `seconds`, running

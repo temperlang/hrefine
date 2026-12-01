@@ -35,8 +35,7 @@ local function parse(pair)
 end
 
 local function toAscii(domain)
-  local ok, ascii = pcall(hrefine.domainToAscii, domain)
-  return ok and ascii or "fail"
+  return require("temper-core").null_to_nil(hrefine.domainToAscii(domain)) or "fail"
 end
 
 -- Nanoseconds per item, after warming up for `seconds`, running over

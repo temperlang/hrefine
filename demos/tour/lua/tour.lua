@@ -92,8 +92,8 @@ end
 -- whether it would parse, as in JavaScript.
 print("nullable parse: " .. (null_to_nil(Url.parse("setup.html")) == nil and "nothing" or "a URL"))
 print("can parse: " .. tostring(Url.canParse("setup.html")))
--- parseUrl raises an error, which pcall catches. It's Temper's bubble,
--- whose message is only "Bubble", so checkUrl says why.
+-- parseUrl raises an InvalidUrl, which pcall catches. It has no message,
+-- since URLs can hold credentials, so checkUrl says why.
 if pcall(parseUrl, "setup.html") then
   print("throwing parse: parsed")
 else
@@ -107,8 +107,8 @@ local idn = parseUrl("https://Bücher.example/straße?q=ü")
 print("hostname: " .. idn.hostname)
 print("href: " .. idn.href)
 for _, domain in ipairs({ "Bücher.Example", "faß.de", "☕.example", "xn--tešla" }) do
-  local ok, ascii = pcall(domainToAscii, domain)
-  if ok then
+  local ascii = null_to_nil(domainToAscii(domain))
+  if ascii ~= nil then
     print("to ASCII: " .. domain .. " -> " .. ascii)
   else
     print("to ASCII: " .. domain .. " fails")

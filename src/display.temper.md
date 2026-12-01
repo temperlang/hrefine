@@ -367,7 +367,7 @@ label can show in Unicode, such as `gõogle.com`, where Chromium keeps
 A domain that isn't valid stays as it is, lowercased.
 
     export let domainToDisplay(domain: String): String {
-      let ascii = domainToAscii(domain) orelse asciiLowercase(domain);
+      let ascii = domainToAscii(domain) ?? asciiLowercase(domain);
       if (!hasXnLabel(ascii)) {
         return ascii;
       }
@@ -383,7 +383,7 @@ A domain that isn't valid stays as it is, lowercased.
         return label;
       }
       let unicode = domainToUnicode(label);
-      let back = domainToAscii(unicode) orelse "";
+      let back = domainToAscii(unicode) ?? "";
       if (back == label && isShownLabel(unicode, tld)) { unicode } else { label }
     }
 
@@ -788,10 +788,10 @@ allows (`.рф`, `.ru`); and `þ` under `.is` and `ə` under `.az`.
         "\u{430}\u{440}\u{440}\u{4CF}\u{435}.ru", "bücher-123.example",
       ];
       for (var k = 0; k < shown.length; k += 1) {
-        let lower = domainToUnicode(domainToAscii(shown[k]) orelse panic());
+        let lower = domainToUnicode(domainToAscii(shown[k]) ?? panic());
         let got = domainToDisplay(shown[k]);
         assert(got == lower) { "${shown[k]}: ${got}" };
-        assert(domainToDisplay(domainToAscii(shown[k]) orelse panic()) == lower) { shown[k] };
+        assert(domainToDisplay(domainToAscii(shown[k]) ?? panic()) == lower) { shown[k] };
       }
 
 Kept as `xn--`, by rule: mixed scripts (Cyrillic `а` with Latin
@@ -820,7 +820,7 @@ Latin letter, and a dot above after `i`, or an accent after Han); `þ` and
         "ðing.example", "əla.com",
       ];
       for (var k = 0; k < kept.length; k += 1) {
-        let ascii = domainToAscii(kept[k]) orelse panic();
+        let ascii = domainToAscii(kept[k]) ?? panic();
         assert(domainToDisplay(kept[k]) == ascii) { "${kept[k]}: ${domainToDisplay(kept[k])}" };
       }
       assert(domainToDisplay("xn--pple-43d.com") == "xn--pple-43d.com");
@@ -828,7 +828,7 @@ Latin letter, and a dot above after `i`, or an accent after Han); `þ` and
       // A label not in normal form, e and a combining acute, keeps xn--.
       let decomposed = new StringBuilder();
       decomposed.append("xn--");
-      punycodeEncode([0x63, 0x61, 0x66, 0x65, 0x301], decomposed) orelse panic();
+      assert(punycodeEncode([0x63, 0x61, 0x66, 0x65, 0x301], decomposed));
       let label = decomposed.toString();
       assert(domainToDisplay("${label}.example") == "${label}.example") { label };
     }
@@ -850,7 +850,7 @@ kept in pairs where it can be.
         "\u{30D8}\u{30EB}\u{30D7}.jp", "\u{5341}\u{5206}.cn",
       ];
       for (var k = 0; k < shown.length; k += 1) {
-        let lower = domainToUnicode(domainToAscii(shown[k]) orelse panic());
+        let lower = domainToUnicode(domainToAscii(shown[k]) ?? panic());
         assert(domainToDisplay(shown[k]) == lower) { "${shown[k]}: ${domainToDisplay(shown[k])}" };
       }
       let kept = [
@@ -870,11 +870,11 @@ kept in pairs where it can be.
         "\u{30AB}\u{30FB}.jp", "1\u{30FB}\u{30AB}.jp", "ab\u{5DE5}.cn", "\u{5341}ab.cn",
       ];
       for (var k = 0; k < kept.length; k += 1) {
-        let ascii = domainToAscii(kept[k]) orelse panic();
+        let ascii = domainToAscii(kept[k]) ?? panic();
         assert(domainToDisplay(kept[k]) == ascii) { "${kept[k]}: ${domainToDisplay(kept[k])}" };
       }
       // Bengali digit look-alikes, even under a Bengali top-level domain.
-      let digits = domainToAscii("\u{9EA}\u{9ED}") orelse panic();
+      let digits = domainToAscii("\u{9EA}\u{9ED}") ?? panic();
       let bangla = "\u{9AC}\u{9BE}\u{982}\u{9B2}\u{9BE}";
       assert(domainToDisplay("\u{9EA}\u{9ED}.${bangla}") == "${digits}.${bangla}") { digits };
     }

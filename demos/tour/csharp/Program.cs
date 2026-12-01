@@ -82,15 +82,15 @@ foreach (var input in new[] {
 // whether it would parse, as in JavaScript.
 Console.WriteLine($"nullable parse: {(Url.Parse("setup.html") is null ? "nothing" : "a URL")}");
 Console.WriteLine($"can parse: {(Url.CanParse("setup.html") ? "true" : "false")}");
-// ParseUrl throws a plain System.Exception, so catching it catches
-// everything else too, and CheckUrl says why. (Uri throws
-// UriFormatException, and has TryCreate.)
+// ParseUrl throws InvalidUrl, with no message, since URLs can hold
+// credentials, so CheckUrl says why. (Uri throws UriFormatException, and
+// has TryCreate.)
 try
 {
     ParseUrl("setup.html");
     Console.WriteLine("throwing parse: parsed");
 }
-catch (Exception)
+catch (InvalidUrl)
 {
     Console.WriteLine("throwing parse: throws");
 }
@@ -103,14 +103,8 @@ Console.WriteLine($"hostname: {idn.Hostname}");
 Console.WriteLine($"href: {idn.Href}");
 foreach (var domain in new[] { "Bücher.Example", "faß.de", "☕.example", "xn--tešla" })
 {
-    try
-    {
-        Console.WriteLine($"to ASCII: {domain} -> {DomainToAscii(domain)}");
-    }
-    catch (Exception)
-    {
-        Console.WriteLine($"to ASCII: {domain} fails");
-    }
+    var ascii = DomainToAscii(domain);
+    Console.WriteLine(ascii is not null ? $"to ASCII: {domain} -> {ascii}" : $"to ASCII: {domain} fails");
 }
 // And back to Unicode, for showing; it never fails. Decide on the ASCII
 // form: the second is a Cyrillic а, not apple.com.
@@ -194,7 +188,7 @@ foreach (var input in new[] { "example.com", "0x7f.1", "exa mple.com" })
         var host = ParseHost(input);
         Console.WriteLine($"host {input}: {host.Kind.ToString()} {host.Serialized}");
     }
-    catch (Exception)
+    catch (InvalidHost)
     {
         Console.WriteLine($"host {input}: not a host");
     }
@@ -299,8 +293,8 @@ foreach (var input in inputs)  // snippet: policy
     }  // snippet: policy
 }  // snippet: policy
 // WithPorts allows ports beyond the default, and WithHosts takes exact
-// hosts. A bad entry, such as a host with a port, throws, rather than
-// matching nothing.
+// hosts. A bad entry, such as a host with a port, throws
+// InvalidPolicyEntry, rather than matching nothing.
 var more = policy.WithPorts(new[] { 8443 }).Check("https://example.com:8443/");
 Console.WriteLine($"with port 8443: {(more.Url is Url passed ? passed.Href : "refuse, " + more.ToString())}");
 try
@@ -308,7 +302,7 @@ try
     UrlPolicy.Fetch.WithHosts(new[] { "example.com:443" });
     Console.WriteLine("allowlist example.com:443: taken");
 }
-catch (Exception)
+catch (InvalidPolicyEntry)
 {
     Console.WriteLine("allowlist example.com:443: throws");
 }

@@ -50,7 +50,7 @@ How many cases differ, and some examples, or empty if none do.
           problem = "host is ${url.host}, not ${expected}";
         } else if (data[i + 3] == "r") {
           let unicode = domainToUnicode(expected);
-          let back = domainToAscii(unicode) orelse "(fails)";
+          let back = domainToAscii(unicode) ?? "(fails)";
           if (back != expected) {
             problem = "domain to Unicode gives ${unicode}, which goes back to ${back}";
           }

@@ -79,7 +79,8 @@ for (const input of [
 // Url.canParse says only whether it would parse.
 console.log(`nullable parse: ${Url.parse("setup.html") === null ? "nothing" : "a URL"}`);
 console.log(`can parse: ${Url.canParse("setup.html")}`);
-// parseUrl throws a plain Error, with no message, so checkUrl says why.
+// parseUrl throws an InvalidUrl, with no message, since URLs can hold
+// credentials, so checkUrl says why.
 // (The built-in URL throws a TypeError.)
 try {
   parseUrl("setup.html");
@@ -95,11 +96,8 @@ const idn = parseUrl("https://Bücher.example/straße?q=ü");
 console.log(`hostname: ${idn.hostname}`);
 console.log(`href: ${idn.href}`);
 for (const domain of ["Bücher.Example", "faß.de", "☕.example", "xn--tešla"]) {
-  try {
-    console.log(`to ASCII: ${domain} -> ${domainToAscii(domain)}`);
-  } catch {
-    console.log(`to ASCII: ${domain} fails`);
-  }
+  const ascii = domainToAscii(domain);
+  console.log(ascii !== null ? `to ASCII: ${domain} -> ${ascii}` : `to ASCII: ${domain} fails`);
 }
 // And back to Unicode, for showing; it never fails. Decide on the ASCII
 // form: the second is a Cyrillic а, not apple.com.

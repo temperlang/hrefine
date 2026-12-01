@@ -116,8 +116,8 @@ fn main() {
     let nothing = Url::parse("setup.html", NO_BASE).is_none();
     println!("nullable parse: {}", if nothing { "nothing" } else { "a URL" });
     println!("can parse: {}", Url::can_parse("setup.html", NO_BASE));
-    // parse_url's Err(temper_core::Error) says nothing of why: it shows as
-    // "bubble". So check_url says why.
+    // parse_url's Err(InvalidUrl) says nothing of why, since URLs can hold
+    // credentials. So check_url says why.
     match parse_url("setup.html", NO_BASE) {
         Ok(_) => println!("throwing parse: parsed"),
         Err(_) => println!("throwing parse: throws"),
@@ -131,8 +131,8 @@ fn main() {
     println!("href: {}", idn.href());
     for domain in ["Bücher.Example", "faß.de", "☕.example", "xn--tešla"] {
         match domain_to_ascii(domain) {
-            Ok(ascii) => println!("to ASCII: {domain} -> {ascii}"),
-            Err(_) => println!("to ASCII: {domain} fails"),
+            Some(ascii) => println!("to ASCII: {domain} -> {ascii}"),
+            None => println!("to ASCII: {domain} fails"),
         }
     }
     // And back to Unicode, for showing; it never fails. Decide on the ASCII

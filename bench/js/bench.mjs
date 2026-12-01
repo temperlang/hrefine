@@ -28,11 +28,7 @@ function parse([input, base]) {
 }
 
 function toAscii(domain) {
-  try {
-    return hrefine.domainToAscii(domain);
-  } catch {
-    return "fail";
-  }
+  return hrefine.domainToAscii(domain) ?? "fail";
 }
 
 // Nanoseconds per item, after warming up for `seconds`, running

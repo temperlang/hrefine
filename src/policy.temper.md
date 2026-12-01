@@ -202,11 +202,11 @@ and `0x7f.1` mean `example.com`, `xn--bcher-kva.example`, and
 `127.0.0.1`, and compared with the URL's parsed host, ignoring a
 trailing dot on either. An entry that isn't a host, such as
 `example.com:443`, `https://example.com/`, `*.example.com`, `::1`
-without brackets, or an empty one, bubbles, so a mistake in
+without brackets, or an empty one, throws `InvalidPolicyEntry`, so a mistake in
 configuration fails where the policy is built, rather than refusing or
 allowing hosts later.
 
-      public withHosts(hosts: List<String>): UrlPolicy throws Bubble {
+      public withHosts(hosts: List<String>): UrlPolicy throws InvalidPolicyEntry {
         let parsed = allowedHosts(hosts, false);
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, parsed, domains, ports,
@@ -218,9 +218,9 @@ allowing hosts later.
 as `api.example.com` and `a.b.example.com` are under `example.com`, but
 `evilexample.com` isn't. Each entry is read as for `withHosts`, and
 must be a domain, since an address has no names under it; anything
-else bubbles.
+else throws `InvalidPolicyEntry`.
 
-      public withSubdomainsOf(domains: List<String>): UrlPolicy throws Bubble {
+      public withSubdomainsOf(domains: List<String>): UrlPolicy throws InvalidPolicyEntry {
         let parsed = allowedHosts(domains, true);
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, hosts, parsed, ports,
@@ -231,16 +231,16 @@ else bubbles.
 **Ports:** the URL's port must be its scheme's default, as 443 is for
 `https`, or one of `ports`. The parser drops a default port written out,
 so `https://example.com:443/` passes, with no port. A number that can't
-be a port, outside 0 to 65,535, bubbles. `UrlPolicy.fetch` allows only
+be a port, outside 0 to 65,535, throws `InvalidPolicyEntry`. `UrlPolicy.fetch` allows only
 default ports, so `withPorts([8443])` adds 8443; `UrlPolicy.any` allows
 any port.
 
-      public withPorts(ports: List<Int>): UrlPolicy throws Bubble {
+      public withPorts(ports: List<Int>): UrlPolicy throws InvalidPolicyEntry {
         let checked = new ListBuilder<Int>();
         for (var k = 0; k < ports.length; k += 1) {
           let port = ports[k];
           if (port < 0 || port > 65535) {
-            bubble();
+            throw new InvalidPolicyEntry(k);
           }
           checked.add(port);
         }
@@ -281,7 +281,7 @@ in this order: the input's length, parsing, strict mode,
 `hrefWithCredentials()`'s length, the scheme, credentials, IP hosts,
 special hosts, the host allowlist, the port, the same origin, and path
 only. It says which rule failed
-first, or gives the URL. It never bubbles. It's `PolicyCheck.check`,
+first, or gives the URL. It never throws. It's `PolicyCheck.check`,
 which checks inside `PolicyCheck`, since only `PolicyCheck` makes one.
 
       public check(input: String): PolicyCheck { PolicyCheck.check(this, input) }
@@ -334,23 +334,23 @@ in `admin:hunter2@example.com`, which has no `//`, the scheme is
       found
     }
 
-An allowlist's entries, parsed, without a trailing dot, or a bubble for
-the first that isn't a host: one `parseHost` refuses, one with a `*`
+An allowlist's entries, parsed, without a trailing dot, or an
+`InvalidPolicyEntry` for the first that isn't a host: one `parseHost` refuses, one with a `*`
 (which hosts can't have in practice, though the standard lets a domain
 have one), one that's empty, or only dots, or, for `domains`, one that
 isn't a domain.
 
-    let allowedHosts(entries: List<String>, domains: Boolean): List<String> throws Bubble {
+    let allowedHosts(entries: List<String>, domains: Boolean): List<String> throws InvalidPolicyEntry {
       let parsed = new ListBuilder<String>();
       for (var k = 0; k < entries.length; k += 1) {
         let entry = entries[k];
-        let host = parseHost(entry);
+        let host = Host.parse(entry) ?? throw new InvalidPolicyEntry(k);
         let name = withoutTrailingDot(host.serialized);
         if (
           entry.split("*").length > 1 || name == "" || withoutTrailingDot(name) != name ||
             (domains && host.kind != HostKind.domain)
         ) {
-          bubble();
+          throw new InvalidPolicyEntry(k);
         }
         parsed.add(name);
       }
@@ -677,9 +677,9 @@ and eight for IPv6, with its prefix length, or a name, with none.
         } else {
           let address = parts[0];
           let pieces = if (address.split(":").length > 1) {
-            parseIpv6(address, null, 0) orelse panic()
+            parseIpv6(address, null, 0) ?? panic()
           } else {
-            ipv4Pieces(parseIpv4(address, null, 0) orelse panic())
+            ipv4Pieces(parseIpv4(address, null, 0) ?? panic())
           };
           out.add(new SpecialHost(text, table[k + 1], pieces, parts[1].toInt32() orelse panic()));
         }
@@ -713,9 +713,9 @@ says; an empty host is the local machine, as in `file:///etc/passwd`.
         reason
       } else {
         let pieces = if (kind == HostKind.ipv4) {
-          ipv4Pieces(parseIpv4(host, null, 0) orelse panic())
+          ipv4Pieces(parseIpv4(host, null, 0) ?? panic())
         } else {
-          parseIpv6(host.slice(host.next(String.begin), host.prev(host.end)), null, 0) orelse panic()
+          parseIpv6(host.slice(host.next(String.begin), host.prev(host.end)), null, 0) ?? panic()
         };
         var reason: String? = null;
         for (var k = 0; reason == null && k < specialHosts.length; k += 1) {
@@ -1040,10 +1040,10 @@ info can't pass, but other spellings of an allowed host do.
       ]);
     }
 
-An entry that isn't a host bubbles, so a mistake in configuration fails
+An entry that isn't a host throws `InvalidPolicyEntry`, so a mistake in configuration fails
 where the policy is built, as does a port that can't be one.
 
-    test("Policies: bad allowlist entries bubble") {
+    test("Policies: bad allowlist entries throw") {
       let bad = [
         "example.com:443", "https://example.com/", "example.com/", "*.example.com", "a.*.example",
         "", ".", "example.com..", "::1", "bad host", "user@example.com", "exa mple.com",

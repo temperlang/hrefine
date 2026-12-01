@@ -24,7 +24,6 @@ using hrefine::parseHost;
 using hrefine::parseUrl;
 using hrefine::parseUrlSource;
 using temper::core::Str;
-using temper::core::TemperBubble;
 
 void section(std::string const &title) { std::cout << "\n## " << title << "\n"; }
 
@@ -63,7 +62,7 @@ int main() {
 
   // A Url comes as a shared_ptr, with a getter for each part.
   std::string text = "https://user:pass@EXAMPLE.com:8080/a/../b/./c?q=1#top";  // snippet: hero
-  auto url = parseUrl(text);  // snippet: hero, parts
+  auto url = parseUrl(text).value();  // snippet: hero, parts
   std::cout << "input: " << text << "\n";
   // No username or password in href, by design (see section 5).
   std::cout << "href: " << url->get_href() << "\n";  // snippet: parts
@@ -86,7 +85,7 @@ int main() {
   std::cout << "host kind: " << url->get_hostKind()->toString() << "\n";  // snippet: parts
   // The standard's parts are strings, as in JavaScript's URL, so no port is
   // "", and get_portNumber() has no value.
-  auto plain = parseUrl("HTTPS://example.com:443");
+  auto plain = parseUrl("HTTPS://example.com:443").value();
   auto portNumber = plain->get_portNumber();
   std::cout << "default port: " << plain->get_href() << ", port \"" << plain->get_port() << "\", port number "
             << (portNumber.has_value ? std::to_string(portNumber.value) : "none") << "\n";
@@ -94,13 +93,13 @@ int main() {
   section("2. Relative URLs");
 
   // Parse the base once, then resolve against it.
-  auto guide = parseUrl("https://example.com/docs/guide/intro.html");  // snippet: base
+  auto guide = parseUrl("https://example.com/docs/guide/intro.html").value();  // snippet: base
   std::cout << "base: " << guide->get_href() << "\n";
   for (std::string relative : {"setup.html", "../api/", "/about", "?page=2", "#install", "//cdn.example/lib.js"}) {  // snippet: base
-    std::cout << relative << " -> " << guide->resolve(relative)->get_href() << "\n";  // snippet: base
+    std::cout << relative << " -> " << guide->resolve(relative).value()->get_href() << "\n";  // snippet: base
   }  // snippet: base
   // Or give the base as a string, parsed on each call.
-  std::cout << "with a string base: " << parseUrl("faq.html", guide->get_href())->get_href() << "\n";  // snippet: base
+  std::cout << "with a string base: " << parseUrl("faq.html", guide->get_href()).value()->get_href() << "\n";  // snippet: base
 
   section("3. Failures");
 
@@ -110,7 +109,7 @@ int main() {
   // accept it.
   for (std::string input : {"https://exa mple.com", "http://[::1", "https://example.com:99999", "setup.html",
                             "https:example.com/a b"}) {
-    auto check = checkUrl(input);  // snippet: errors
+    auto check = checkUrl(input).value();  // snippet: errors
     std::string errors;  // snippet: errors
     for (auto const &error : *check->get_errors()) {  // snippet: errors
       errors += (errors.empty() ? "" : ", ") + error->toString();  // snippet: errors
@@ -122,27 +121,25 @@ int main() {
   // only whether it would parse, as in JavaScript.
   std::cout << "nullable parse: " << (Url::parse("setup.html") ? "a URL" : "nothing") << "\n";
   std::cout << "can parse: " << (Url::canParse("setup.html") ? "true" : "false") << "\n";
-  // parseUrl throws temper::core::TemperBubble, whose what() is only
-  // "bubble", so checkUrl says why.
-  try {
-    parseUrl("setup.html");
+  // parseUrl gives an Expected holding an InvalidUrl, with no message, since
+  // URLs can hold credentials, so checkUrl says why.
+  if (parseUrl("setup.html")) {
     std::cout << "throwing parse: parsed\n";
-  } catch (TemperBubble const &) {
+  } else {
     std::cout << "throwing parse: throws\n";
   }
 
   section("4. International domain names");
 
   // Hosts go to ASCII, as browsers send them. Strings are UTF-8.
-  auto idn = parseUrl("https://Bücher.example/straße?q=ü");
+  auto idn = parseUrl("https://Bücher.example/straße?q=ü").value();
   std::cout << "hostname: " << idn->get_hostname() << "\n";
   std::cout << "href: " << idn->get_href() << "\n";
   for (std::string domain : {"Bücher.Example", "faß.de", "☕.example", "xn--tešla"}) {
-    try {
-      // Converted before printing, so a failure prints nothing.
-      std::string ascii = domainToAscii(domain);
-      std::cout << "to ASCII: " << domain << " -> " << ascii << "\n";
-    } catch (TemperBubble const &) {
+    auto ascii = domainToAscii(domain);
+    if (ascii.has_value) {
+      std::cout << "to ASCII: " << domain << " -> " << ascii.value << "\n";
+    } else {
       std::cout << "to ASCII: " << domain << " fails\n";
     }
   }
@@ -158,7 +155,7 @@ int main() {
   for (std::string input : {"HTTP://EXAMPLE.COM/a/./b/../c", "https:\\\\example.com\\path", "http://0x7f.1/",
                             "https://[0:0::1]:443/", "https://example.com/a b?c d#e f",
                             " https://exa\tmple.com/\n"}) {
-    std::cout << shown(input) << " -> " << parseUrl(input)->get_href() << "\n";
+    std::cout << shown(input) << " -> " << parseUrl(input).value()->get_href() << "\n";
   }
   // get_href() has no credentials, by design, unlike JavaScript's URL.href,
   // so it's the one to hand on, store, or compare as text. toString() masks
@@ -171,11 +168,11 @@ int main() {
   // eq compares whole URLs, credentials included; == compares pointers.
   std::cout << "same without credentials: " << (url->eq(url->withoutCredentials()) ? "true" : "false") << "\n";
   std::cout << "same URL: "
-            << (parseUrl("HTTP://EXAMPLE.COM/a/./b/../c")->eq(parseUrl("http://example.com/a/c")) ? "true" : "false")
+            << (parseUrl("HTTP://EXAMPLE.COM/a/./b/../c").value()->eq(parseUrl("http://example.com/a/c").value()) ? "true" : "false")
             << "\n";
   // get_strictHref() also escapes what RFC 3986 parsers reject, for those
   // that follow it strictly.
-  auto strict = parseUrl("https://example.com/a|b/%zz?q={x}#c^d");  // snippet: proof
+  auto strict = parseUrl("https://example.com/a|b/%zz?q={x}#c^d").value();  // snippet: proof
   std::cout << "strict: " << strict->get_href() << " -> " << strict->get_strictHref() << "\n";  // snippet: proof
 
   section("6. Using it safely");
@@ -192,10 +189,10 @@ int main() {
   // Check hosts from configuration with parseHost, which domainToAscii isn't
   // for: it passes all three.
   for (std::string input : {"example.com", "0x7f.1", "exa mple.com"}) {
-    try {
-      auto host = parseHost(input);
-      std::cout << "host " << input << ": " << host->get_kind()->toString() << " " << host->get_serialized() << "\n";
-    } catch (TemperBubble const &) {
+    auto host = parseHost(input);
+    if (host) {
+      std::cout << "host " << input << ": " << host.value()->get_kind()->toString() << " " << host.value()->get_serialized() << "\n";
+    } else {
       std::cout << "host " << input << ": not a host\n";
     }
   }
@@ -203,7 +200,7 @@ int main() {
   // A server redirecting to a `next` parameter: resolve it against your own
   // site, and redirect only to the same origin. In cpp-httplib:
   // res.set_redirect(next->get_href()).
-  auto site = parseUrl("https://example.com/");
+  auto site = parseUrl("https://example.com/").value();
   for (std::string target : {"/account", "//evil.example/", "/\\evil.example", "//[::1"}) {
     auto next = site->tryResolve(target);
     if (next && next->sameOrigin(site)) {
@@ -218,7 +215,7 @@ int main() {
   // The standard's setters, as methods that give a new URL, so a URL that
   // passed a check can't change after. A value that can't be set is ignored,
   // as in JavaScript.
-  auto page = parseUrl("https://example.com/docs?lang=en&q=a+b");
+  auto page = parseUrl("https://example.com/docs?lang=en&q=a+b").value();
   std::cout << "page: " << page->get_href() << "\n";
   std::cout << "with host: " << page->withHost("example.org:8443")->get_href() << "\n";
   std::cout << "with pathname and hash: " << page->withPathname("/a b")->withHash("top")->get_href() << "\n";
@@ -279,7 +276,7 @@ int main() {
   // names, and only the scheme's default port; this one adds example.com or
   // its subdomains. Reasons never show credentials.
   using Strings = std::vector<temper::core::Str>;  // snippet: policy
-  auto policy = UrlPolicy::fetch()->withSubdomainsOf(std::make_shared<Strings>(Strings{"example.com"}));  // snippet: policy
+  auto policy = UrlPolicy::fetch()->withSubdomainsOf(std::make_shared<Strings>(Strings{"example.com"})).value();  // snippet: policy
   std::vector<std::string> inputs = {"https://api.example.com/v1/items", "http://example.com/", "https://example.com@evil.example/",
                                        "https://127.1/", "https://169.254.169.254/latest/meta-data/",
                                        "https://[::ffff:127.0.0.1]/", "https://localhost./",
@@ -293,15 +290,14 @@ int main() {
     }  // snippet: policy
   }  // snippet: policy
   // withPorts allows ports beyond the default, and withHosts takes exact
-  // hosts. A bad entry, such as a host with a port, throws, rather than
-  // matching nothing.
-  auto more = policy->withPorts(std::make_shared<std::vector<int32_t>>(std::vector<int32_t>{8443}))->check("https://example.com:8443/");
+  // hosts. A bad entry, such as a host with a port, gives an
+  // InvalidPolicyEntry, rather than matching nothing.
+  auto more = policy->withPorts(std::make_shared<std::vector<int32_t>>(std::vector<int32_t>{8443})).value()->check("https://example.com:8443/");
   auto passed = more->get_url();
   std::cout << "with port 8443: " << (passed ? passed->get_href().str() : "refuse, " + more->toString()) << "\n";
-  try {
-    UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"}));
+  if (UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"}))) {
     std::cout << "allowlist example.com:443: taken\n";
-  } catch (TemperBubble const &) {
+  } else {
     std::cout << "allowlist example.com:443: throws\n";
   }
 
@@ -309,7 +305,7 @@ int main() {
   // cautious parsers do: backslashes, tabs, odd IPv4 forms, and the like.
   // withStrict(true) adds it to a policy.
   for (std::string input : {"https://example.com/a b", "http://0x7f.1/", "https://example.com\\a", " https://example.com/"}) {
-    auto check = checkUrl(input);
+    auto check = checkUrl(input).value();
     if (auto strict = check->get_strictUrl()) {
       std::cout << "strict " << shown(input) << ": " << strict->get_href() << "\n";
     } else {
@@ -342,10 +338,10 @@ int main() {
            "https://xn--pple-43d.com/",  // snippet: display
            "https://пример.рф/",  // snippet: display
            "https://аррӏе.com/"}) {  // snippet: display
-    std::cout << "display: " << display->format(parseUrl(input)) << "\n";  // snippet: display
+    std::cout << "display: " << display->format(parseUrl(input).value()) << "\n";  // snippet: display
   }  // snippet: display
   // get_href() stays ASCII, to hand on.
-  std::cout << "to hand on: " << parseUrl("https://пример.рф/")->get_href() << "\n";
+  std::cout << "to hand on: " << parseUrl("https://пример.рф/").value()->get_href() << "\n";
   // Hosts alone, as Chrome shows them, by Unicode's script and look-alike
   // data: all Cyrillic, but every letter like a Latin one, keeps xn--,
   // unless the top-level domain is Cyrillic too; Cyrillic а among Latin
@@ -355,19 +351,19 @@ int main() {
   }  // snippet: lookalike
   // Credentials are left out, as address bars leave them out. Asked for, the
   // username shows, but a password only as ***.
-  std::cout << "with credentials: " << display->withCredentials(true)->format(parseUrl("https://user:pass@example.com/")) << "\n";
+  std::cout << "with credentials: " << display->withCredentials(true)->format(parseUrl("https://user:pass@example.com/").value()) << "\n";
 
   // The same URL, the same but for the fragment, or the same origin. All
   // compare canonical forms, so case and a default port don't matter.
-  auto intro = parseUrl("https://EXAMPLE.com:443/a/../guide#intro");
-  auto setup = parseUrl("https://example.com/guide#setup");
+  auto intro = parseUrl("https://EXAMPLE.com:443/a/../guide#intro").value();
+  auto setup = parseUrl("https://example.com/guide#setup").value();
   std::cout << "same URL: " << (intro->eq(setup) ? "true" : "false") << "\n";
   std::cout << "same document: " << (intro->sameDocument(setup) ? "true" : "false") << "\n";
-  std::cout << "same origin: " << (intro->sameOrigin(parseUrl("https://example.com/about")) ? "true" : "false") << "\n";
+  std::cout << "same origin: " << (intro->sameOrigin(parseUrl("https://example.com/about").value()) ? "true" : "false") << "\n";
 
   // Where each part was written, for editors and linters: never for security
   // decisions, which use get_url(). Spans count code points.
-  auto source = parseUrlSource(" https://EXAMPLE.com:443/a/../b?q=1");
+  auto source = parseUrlSource(" https://EXAMPLE.com:443/a/../b?q=1").value();
   std::cout << "href: " << source->get_url()->get_href() << "\n";
   auto host = source->get_hostSpan(), path = source->get_pathSpan();  // null where not written
   if (host && path) {
@@ -376,7 +372,7 @@ int main() {
   }
   // Keep the check in a variable: a range-for over a temporary's list
   // would outlive it.
-  auto check = checkUrl("https://exa mple.com");
+  auto check = checkUrl("https://exa mple.com").value();
   for (auto const &error : *check->get_errors()) {
     std::cout << error->get_name() << ": from " << error->get_position() << ", " << error->get_length() << " long\n";
   }

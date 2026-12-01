@@ -25,8 +25,8 @@ fn parse(pair: &(String, Option<String>)) -> String {
 
 fn to_ascii(domain: &String) -> String {
     match hrefine::domain_to_ascii(domain.as_str()) {
-        Ok(ascii) => ascii.to_string(),
-        Err(_) => "fail".to_string(),
+        Some(ascii) => ascii.to_string(),
+        None => "fail".to_string(),
     }
 }
 

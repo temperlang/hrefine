@@ -30,11 +30,11 @@ source.pathSpan.asWritten;      // "/a\tb"
 ## The API
 
 Parses `input`, against `base` if given, as `parseUrl` does, and keeps
-where each part was written. It bubbles where `parseUrl` does. It's
+where each part was written. It throws `InvalidUrl` where `parseUrl` does. It's
 `Url.parseSource`, which parses inside `Url`, since only `Url` makes
 one.
 
-    export let parseUrlSource(input: String, base: String? = null): UrlSource throws Bubble {
+    export let parseUrlSource(input: String, base: String? = null): UrlSource throws InvalidUrl {
       Url.parseSource(input, base)
     }
 
@@ -241,7 +241,7 @@ Against a base, parts the input didn't write have no span.
       assert(relative.url.href == "https://example.com/c");
       assert(relative.asWritten() == "../c");
       let rejected: UrlSource? = parseUrlSource("https://exa mple.com") orelse null;
-      assert(rejected == null) { "a URL that fails to parse bubbles" };
+      assert(rejected == null) { "a URL that fails to parse throws" };
     }
 
 Validation errors cover what they're about: one code point, a whole

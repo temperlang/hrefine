@@ -21,17 +21,14 @@ public final class Bench {
     static String parse(String[] pair) {
         try {
             return hrefine.HrefineGlobal.parseUrl(pair[0], pair[1]).hrefWithCredentials();
-        } catch (RuntimeException e) {
+        } catch (hrefine.InvalidUrl e) {
             return "fail";
         }
     }
 
     static String toAscii(String domain) {
-        try {
-            return hrefine.HrefineGlobal.domainToAscii(domain);
-        } catch (RuntimeException e) {
-            return "fail";
-        }
+        String ascii = hrefine.HrefineGlobal.domainToAscii(domain);
+        return ascii != null ? ascii : "fail";
     }
 
     // Nanoseconds per item, after warming up for `seconds`, running over

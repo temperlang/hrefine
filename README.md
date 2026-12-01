@@ -28,8 +28,8 @@ what's next.
 ## Examples
 
 In Temper, and the same API in each supported language (to refine
-before 1.0). The names are JavaScript's, so `parseUrl` throws (bubbles)
-as `new URL()` does, and `Url.parse` gives null:
+before 1.0). The names are JavaScript's, so `parseUrl` throws
+(`InvalidUrl`) as `new URL()` does, and `Url.parse` gives null:
 
 ```temper
 let url = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") orelse panic();
@@ -44,7 +44,7 @@ url.pathname; // "/b"
 let base = parseUrl("https://example.com/a/b") orelse panic();
 (base.resolve("../c") orelse panic()).href; // "https://example.com/c"
 
-// Inputs that aren't URLs bubble, or give null, or say why.
+// Inputs that aren't URLs throw InvalidUrl, or give null, or say why.
 Url.parse("https://exa mple.com");     // null
 Url.canParse("https://exa mple.com");  // false
 (checkUrl("https://exa mple.com") orelse panic()).errors; // [domain-invalid-code-point at 8]
@@ -81,7 +81,7 @@ UrlSearchParams.fromEntries([new Pair("q", "a b")]).toString(); // "q=a+b"
 
 // Policies: built once, a rule at a time, then checked against many URLs.
 // UrlPolicy.fetch is https only, strict, with no credentials, special hosts,
-// or ports but the default. A bad allowlist entry bubbles.
+// or ports but the default. A bad allowlist entry throws InvalidPolicyEntry.
 let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) orelse panic();
 policy.check("https://api.example.com/").url;  // the URL
 policy.check("https://127.0.0.1/").toString(); // "specialHost: 127.0.0.1 is loopback (RFC 1122), in 127.0.0.0/8"
@@ -105,14 +105,14 @@ identical output.
 ## API
 
 - `parseUrl(input, base?)`: the standard's URL parser, as `new URL()`
-  in JavaScript: a `Url`, or it bubbles (throws) where the standard
-  fails. `Url.parse(input, base?)` gives null instead, and
+  in JavaScript: a `Url`, or it throws `InvalidUrl` where the
+  standard fails. `Url.parse(input, base?)` gives null instead, and
   `Url.canParse(input, base?)` only says whether it would parse.
 - `checkUrl(input, base?)`: a `UrlCheck`, with the `url` (or null) and
   the standard's validation errors, each with its `name` (such as
   `invalid-URL-unit` or `host-invalid-code-point`) and `position`, in
   code points. Where parsing fails, the last error says why, but a
-  `base` that isn't a URL bubbles, as in `parseUrl`. Most
+  `base` that isn't a URL throws `InvalidUrl`, as in `parseUrl`. Most
   errors don't stop a URL from parsing, as browsers accept it. Parsing
   notes errors only when asked, so `parseUrl` is no slower for them.
   For strict mode, `strictErrors` are the ones it counts, and
@@ -135,7 +135,7 @@ identical output.
   `port` is empty), and `hostKind` (`HostKind.domain`, `ipv4`, `ipv6`,
   `opaque`, or `empty`, or null without a host). And:
   - `url.resolve(ref)`: `ref` resolved against `url`, without parsing
-    `url` again; it bubbles where that fails, and `url.tryResolve(ref)`
+    `url` again; it throws `InvalidUrl` where that fails, and `url.tryResolve(ref)`
     gives null instead.
   - `url.sameOrigin(other)`: whether the two have the same origin;
     opaque origins (as for `data:` URLs) never do. And
@@ -178,7 +178,7 @@ identical output.
     credentials in the string it's given); and `withPortNumber`, beside
     `portNumber`, taking a number or null. As there, a value that can't be
     set leaves the URL as it was (or as far as the standard got: a host
-    with a bad port sets only the host), and only `withHref` bubbles.
+    with a bad port sets only the host), and only `withHref` throws.
   - `url.searchParams`: the query as a new `UrlSearchParams` each time,
     and `url.withSearchParams(params)`: a `Url` with them as its query
     (none, if they're empty).
@@ -212,7 +212,8 @@ identical output.
   (ports allowed beside the scheme's default), `withSameOrigin(url)`,
   and `withPathOnly(true)` (only a path, query, or fragment on the base,
   for redirect targets). `UrlPolicy.fetch` allows only default ports.
-  `withHosts`, `withSubdomainsOf`, and `withPorts` bubble on an entry
+  `withHosts`, `withSubdomainsOf`, and `withPorts` throw
+  `InvalidPolicyEntry`, with the entry's index, on an entry
   that isn't a host or port (such as `example.com:443`,
   `https://example.com/`, `*.example.com`, or an empty one, or, for
   `withSubdomainsOf`, an address), so mistakes fail where the policy is
@@ -220,7 +221,7 @@ identical output.
   `policy.check(input)` gives a `PolicyCheck`, with the `url` if it
   passed, or the first `rule` it failed (a `PolicyRule`, such as
   `PolicyRule.specialHost`) and a `reason`, which may name a host but
-  never credentials, so it's safe to log; it never bubbles. Only a
+  never credentials, so it's safe to log; it never throws. Only a
   check makes a `PolicyCheck`, and a policy's rules read back as
   properties named for them, such as `policy.schemes`. See
   [policy](src/policy.temper.md) for each rule and the table of special
@@ -254,14 +255,17 @@ identical output.
   credential spans are methods, as `hrefWithCredentials()` is, so
   serializers leave them out.
 - `parseHost(input)`: checks a host, as in `https://input/`, giving a
-  `Host` with its `kind` and `serialized` form, or bubbles.
+  `Host` with its `kind` and `serialized` form, or throws `InvalidHost`.
 - `domainToAscii(domain)` and `domainToUnicode(domain)`: the standard's
   domain to ASCII and to Unicode (IDNA), as in Node's `url` module, for
   converting and showing names. They aren't checks: domain to ASCII
   passes `exa mple.com`, `0x7f.1`, and `[::1]` as they are, as the
   standard says. Use `parseHost` to check a host. Where the standard's
   algorithm fails, as for a lone zero-width joiner, `domainToAscii`
-  bubbles, where Node's gives `""`.
+  gives null, where Node's gives `""`.
+- Errors: `InvalidUrl`, `InvalidHost`, and `InvalidPolicyEntry` (with the
+  entry's `index`), under one root, `HrefineError`. They hold no input,
+  so they never echo credentials; `checkUrl` says what was wrong.
 
 `Url` is immutable, unlike JavaScript's `URL`, so a URL that passed a
 check can't change after, and threads can share it (but see Lua and C++
@@ -338,8 +342,8 @@ no private or loopback addresses however they're written (`127.1`,
 `[::ffff:127.0.0.1]`, `localhost.`), and no ports but the default
 (`:6379`). `UrlPolicy.fetch` has those, with `https` only and strict
 mode. Add your allowlist: `withHosts` for exact hosts, and
-`withSubdomainsOf` for domains and the names under them. Each bubbles
-on an entry that isn't a host, such as `example.com:443` or
+`withSubdomainsOf` for domains and the names under them. Each throws
+`InvalidPolicyEntry` on an entry that isn't a host, such as `example.com:443` or
 `*.example.com`, rather than letting it match nothing, and each call
 replaces its list, not adds to it. `withPorts` allows more ports.
 
