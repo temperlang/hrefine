@@ -35,7 +35,7 @@ where each part was written. It throws `InvalidUrl` where `parseUrl` does. It's
 one.
 
     export let parseUrlSource(input: String, base: String? = null): UrlSource throws InvalidUrl {
-      Url.parseSource(input, base)
+      try Url.parseSource(input, base)
     }
 
 A URL and where its parts were written. Each span is null where the

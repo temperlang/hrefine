@@ -207,7 +207,7 @@ configuration fails where the policy is built, rather than refusing or
 allowing hosts later.
 
       public withHosts(hosts: List<String>): UrlPolicy throws InvalidPolicyEntry {
-        let parsed = allowedHosts(hosts, false);
+        let parsed = try allowedHosts(hosts, false);
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, parsed, domains, ports,
           origin, pathOnly,
@@ -221,7 +221,7 @@ must be a domain, since an address has no names under it; anything
 else throws `InvalidPolicyEntry`.
 
       public withSubdomainsOf(domains: List<String>): UrlPolicy throws InvalidPolicyEntry {
-        let parsed = allowedHosts(domains, true);
+        let parsed = try allowedHosts(domains, true);
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, hosts, parsed, ports,
           origin, pathOnly,

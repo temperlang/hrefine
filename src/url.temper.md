@@ -52,7 +52,7 @@ only when asked, so `parseUrl` doesn't slow down for them. A `base`
 that doesn't parse still throws `InvalidUrl`, since it's the caller's own.
 
     export let checkUrl(input: String, base: String? = null): UrlCheck throws InvalidUrl {
-      Url.check(input, base)
+      try Url.check(input, base)
     }
 
 What `checkUrl` found: the URL, or null, and the validation errors, in
@@ -445,7 +445,7 @@ changes the host but not the port. Only `withHref` throws, as setting
 `url.href = value`: it parses `value` exactly, so its credentials, if
 any, are kept, and the new URL's `hrefWithCredentials()` has them.
 
-      public withHref(href: String): Url throws InvalidUrl { parseUrl(href) }
+      public withHref(href: String): Url throws InvalidUrl { try parseUrl(href) }
 
 The scheme, as `https` or `https:`; anything after the colon is
 ignored.
