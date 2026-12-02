@@ -104,7 +104,7 @@ query, then read back from the URL's `search`.
         if (actual != expectedText(c)) {{
           wrong.add("${{c[0]}}: ${{actual}}");
         }}
-        let url = parseUrl("?${{c[0]}}", "https://example/") orelse panic();
+        let url = parseUrl("?${{c[0]}}", "https://example/") ?? panic();
         let fromUrl = url.searchParams;
         fromUrl.sort();
         let sorted = url.withSearchParams(fromUrl);
@@ -113,7 +113,7 @@ query, then read back from the URL's `search`.
           wrong.add("${{c[0]}} in a URL: ${{again}}");
         }}
       }}
-      let empty = parseUrl("http://example.com/?") orelse panic();
+      let empty = parseUrl("http://example.com/?") ?? panic();
       let none = empty.searchParams;
       none.sort();
       let emptied = empty.withSearchParams(none);

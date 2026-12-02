@@ -13,21 +13,21 @@ that again, which is rarely needed.
 Parses `input` as a special URL's host, as in `https://input/`, with
 the standard's [host parser](https://url.spec.whatwg.org/#concept-host-parser):
 a domain, converted to ASCII and checked, or an IPv4 address in any of
-its forms, or an IPv6 address in brackets. It bubbles where the host
+its forms, or an IPv6 address in brackets. It gives null where the host
 parser fails, as on a space or other forbidden code point, a bad
 international domain name, an IPv4 address out of range, or nothing at
 all. Unlike `domainToAscii`, it checks a host, so use it for that.
 
-    export let parseHost(input: String): Host throws Bubble {
+    export let parseHost(input: String): Host? {
       let host = Host.parse(input);
-      if (host == null) { bubble() } else { host }
+      if (host == null) { return null } else { host }
     }
 
 A parsed host: what kind it is, and its
 [serialization](https://url.spec.whatwg.org/#concept-host-serializer),
 as a URL's `hostname` gives it, which `toString` gives too. The
 constructor is private, so every `Host` is a parsed one: `Host.parse`
-is the same as `parseHost`, but gives null where that bubbles.
+is the same as `parseHost`.
 
     export class Host {
       public kind: HostKind;
@@ -39,7 +39,7 @@ is the same as `parseHost`, but gives null where that bubbles.
       }
 
       public static parse(input: String): Host? {
-        let serialized: String? = runHostParser(input, false, null, 0) orelse null;
+        let serialized: String? = runHostParser(input, false, null, 0);
         if (serialized == null) { null } else { new Host(kindOfHost(serialized, true), serialized) }
       }
 
@@ -107,18 +107,19 @@ is a domain, after percent-decoding, unless it ends in a number, as
 `127.0.0.1` and `0x7f.1` do, which makes it an IPv4 address. It notes
 validation errors in `log`, if given, at `at`, where the host starts.
 
-    let runHostParser(input: String, isOpaque: Boolean, log: ErrorLog?, at: Int): String throws Bubble {
+    let runHostParser(input: String, isOpaque: Boolean, log: ErrorLog?, at: Int): String? {
       if (input.hasIndex(String.begin) && input[String.begin] == char'[') {
         let last = input.prev(input.end);
         if (input[last] != char']' || last == String.begin) {
           noteAt(log, "IPv6-unclosed", at);
-          bubble();
+          return null;
         }
-        "[${serializeIpv6(parseIpv6(input.slice(input.next(String.begin), last), log, at))}]"
+        let pieces = parseIpv6(input.slice(input.next(String.begin), last), log, at) ?? return null;
+        "[${serializeIpv6(pieces)}]"
       } else if (isOpaque) {
         parseOpaqueHost(input, log, at)
       } else {
-        let host = parseDomain(input, log, at);
+        let host = parseDomain(input, log, at) ?? return null;
         if (log != null) {
           noteHostForm(log, input, host, at);
         }
@@ -161,7 +162,7 @@ Most hosts are ASCII without `%`, which decoding doesn't change, and
 which converting only lowercases, so one look at each code point
 checks for all that, and for forbidden ones.
 
-    let parseDomain(input: String, log: ErrorLog?, at: Int): String throws Bubble {
+    let parseDomain(input: String, log: ErrorLog?, at: Int): String? {
       var plain = true;
       var upper = false;
       var forbidden = false;
@@ -177,11 +178,11 @@ checks for all that, and for forbidden ones.
       }
       if (plain && (forbidden || input.isEmpty)) {
         noteAt(log, if (forbidden) { "domain-invalid-code-point" } else { "domain-to-ASCII" }, at);
-        bubble();
+        return null;
       }
       let asciiDomain = if (!plain) {
         let decoded = utf8Decode(percentDecode(input));
-        if (log == null) { domainToAscii(decoded) } else { domainToAsciiNoting(decoded, log, at) }
+        (if (log == null) { domainToAscii(decoded) } else { domainToAsciiNoting(decoded, log, at) }) ?? return null
       } else if (upper) {
         asciiLowercase(input)
       } else {
@@ -191,12 +192,12 @@ checks for all that, and for forbidden ones.
         for (var i = String.begin; asciiDomain.hasIndex(i); i = asciiDomain.next(i)) {
           if (isForbiddenDomainCode(asciiDomain[i])) {
             noteAt(log, "domain-invalid-code-point", at);
-            bubble();
+            return null;
           }
         }
       }
       if (endsInANumber(asciiDomain)) {
-        serializeIpv4(parseIpv4(asciiDomain, log, at))
+        serializeIpv4(parseIpv4(asciiDomain, log, at) ?? return null)
       } else {
         asciiDomain
       }
@@ -204,11 +205,11 @@ checks for all that, and for forbidden ones.
 
 Domain to ASCII, noting where it fails, for a log.
 
-    let domainToAsciiNoting(domain: String, log: ErrorLog?, at: Int): String throws Bubble {
-      let ascii: String? = domainToAscii(domain) orelse null;
+    let domainToAsciiNoting(domain: String, log: ErrorLog?, at: Int): String? {
+      let ascii: String? = domainToAscii(domain);
       if (ascii == null) {
         noteAt(log, "domain-to-ASCII", at);
-        bubble()
+        return null
       } else {
         ascii
       }
@@ -243,11 +244,11 @@ fails on a forbidden host code point, and otherwise escapes controls and
 code points past ASCII, with the C0 control percent-encode set. Code
 points that aren't URL code points are errors, but not failures.
 
-    let parseOpaqueHost(input: String, log: ErrorLog?, at: Int): String throws Bubble {
+    let parseOpaqueHost(input: String, log: ErrorLog?, at: Int): String? {
       for (var i = String.begin; input.hasIndex(i); i = input.next(i)) {
         if (isForbiddenHostCode(input[i])) {
           noteAt(log, "host-invalid-code-point", at);
-          bubble();
+          return null;
         }
       }
       if (log != null) {
@@ -312,7 +313,7 @@ dot. Each but the last is a byte, and the last fills the bytes left, so
 As in the standard, every number must parse before any is checked for
 size, so the errors come in its order.
 
-    let parseIpv4(input: String, log: ErrorLog?, at: Int): Int64 throws Bubble {
+    let parseIpv4(input: String, log: ErrorLog?, at: Int): Int64? {
       let parts = input.split(".").toListBuilder();
       if (parts[parts.length - 1] == "") {
         noteAt(log, "IPv4-empty-part", at);
@@ -323,7 +324,7 @@ size, so the errors come in its order.
       let count = parts.length;
       if (count > 4) {
         noteAt(log, "IPv4-too-many-parts", at);
-        bubble();
+        return null;
       }
       var ipv4 = 0i64;
       var tooBig = false;
@@ -333,7 +334,7 @@ size, so the errors come in its order.
         let n = ipv4NumberOrNegative(part);
         if (n < 0i64) {
           noteAt(log, "IPv4-non-numeric-part", at);
-          bubble();
+          return null;
         }
         if (log != null && part.hasAtLeast(String.begin, part.end, 2) && part[String.begin] == char'0') {
           noteAt(log, "IPv4-non-decimal-part", at);
@@ -349,14 +350,14 @@ size, so the errors come in its order.
         noteAt(log, "IPv4-out-of-range-part", at);
       }
       if (tooBig) {
-        bubble();
+        return null;
       }
       let bytesLeft = 5 - count;
 
 The last number must fit in the bytes left.
 
       if (last >= (1i64 << (8 * bytesLeft))) {
-        bubble();
+        return null;
       }
       (ipv4 << (8 * bytesLeft)) | last
     }
@@ -417,7 +418,7 @@ pieces may be written as an IPv4 address in plain dotted decimal, as in
 ahead and back; this walks string indices instead, without copying, and
 goes back only to a piece's start, which it keeps.
 
-    let parseIpv6(text: String, log: ErrorLog?, start: Int): List<Int> throws Bubble {
+    let parseIpv6(text: String, log: ErrorLog?, start: Int): List<Int>? {
       let at(i: StringIndex): Int { if (text.hasIndex(i)) { text[i] } else { -1 } }
       let address = [0, 0, 0, 0, 0, 0, 0, 0].toListBuilder();
       var pieceIndex = 0;
@@ -426,7 +427,7 @@ goes back only to a piece's start, which it keeps.
       if (at(pointer) == char':') {
         if (at(text.next(pointer)) != char':') {
           noteAt(log, "IPv6-invalid-compression", start);
-          bubble();
+          return null;
         }
         pointer = text.next(text.next(pointer));
         pieceIndex += 1;
@@ -435,12 +436,12 @@ goes back only to a piece's start, which it keeps.
       while (at(pointer) != -1) {
         if (pieceIndex == 8) {
           noteAt(log, "IPv6-too-many-pieces", start);
-          bubble();
+          return null;
         }
         if (at(pointer) == char':') {
           if (compress != -1) {
             noteAt(log, "IPv6-multiple-compression", start);
-            bubble();
+            return null;
           }
           pointer = text.next(pointer);
           pieceIndex += 1;
@@ -462,12 +463,12 @@ byte, without leading zeros.
 
           if (digits == 0) {
             noteAt(log, "IPv4-in-IPv6-invalid-code-point", start);
-            bubble();
+            return null;
           }
           pointer = pieceStart;
           if (pieceIndex > 6) {
             noteAt(log, "IPv4-in-IPv6-too-many-pieces", start);
-            bubble();
+            return null;
           }
           var numbersSeen = 0;
           while (at(pointer) != -1) {
@@ -477,12 +478,12 @@ byte, without leading zeros.
                 pointer = text.next(pointer);
               } else {
                 noteAt(log, "IPv4-in-IPv6-invalid-code-point", start);
-                bubble();
+                return null;
               }
             }
             if (!isDigit(at(pointer))) {
               noteAt(log, "IPv4-in-IPv6-invalid-code-point", start);
-              bubble();
+              return null;
             }
             while (isDigit(at(pointer))) {
               let number = at(pointer) - char'0';
@@ -490,13 +491,13 @@ byte, without leading zeros.
                 ipv4Piece = number;
               } else if (ipv4Piece == 0) {
                 noteAt(log, "IPv4-in-IPv6-invalid-code-point", start);
-                bubble();
+                return null;
               } else {
                 ipv4Piece = ipv4Piece * 10 + number;
               }
               if (ipv4Piece > 255) {
                 noteAt(log, "IPv4-in-IPv6-out-of-range-part", start);
-                bubble();
+                return null;
               }
               pointer = text.next(pointer);
             }
@@ -508,18 +509,18 @@ byte, without leading zeros.
           }
           if (numbersSeen != 4) {
             noteAt(log, "IPv4-in-IPv6-too-few-parts", start);
-            bubble();
+            return null;
           }
           break;
         } else if (at(pointer) == char':') {
           pointer = text.next(pointer);
           if (at(pointer) == -1) {
             noteAt(log, "IPv6-invalid-code-point", start);
-            bubble();
+            return null;
           }
         } else if (at(pointer) != -1) {
           noteAt(log, "IPv6-invalid-code-point", start);
-          bubble();
+          return null;
         }
         address[pieceIndex] = value;
         pieceIndex += 1;
@@ -541,7 +542,7 @@ Without it, there must be eight pieces.
         }
       } else if (pieceIndex != 8) {
         noteAt(log, "IPv6-too-few-pieces", start);
-        bubble();
+        return null;
       }
       address.toList()
     }

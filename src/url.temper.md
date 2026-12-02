@@ -11,25 +11,25 @@ text. Hosts are in [host](host.temper.md), and percent-encoding in
 ## The API
 
 JavaScript's [`URL`](https://url.spec.whatwg.org/#url-class), with its
-names: `parseUrl` bubbles where parsing fails, as `new URL()` throws,
-`Url.parse` gives null instead, and `Url.canParse` only says whether
+names: `parseUrl` gives null where parsing fails, where `new URL()` throws,
+as `Url.parse` does, and `Url.canParse` only says whether
 input parses. `checkUrl` says what was wrong, and a `Url` has typed
 parts, resolving, and an origin check beside the standard's strings.
 Only `Url` makes a `Url`, so `parseUrl`, `checkUrl`, and
 `parseUrlSource` call its statics.
 
 Parses `input`, against `base` if given, as the standard's [`URL`
-constructor](https://url.spec.whatwg.org/#dom-url-url) does: it bubbles
+constructor](https://url.spec.whatwg.org/#dom-url-url) does: it gives null
 where the standard says parsing fails, including when `base` doesn't
 parse.
 
-    export let parseUrl(input: String, base: String? = null): Url throws Bubble {
+    export let parseUrl(input: String, base: String? = null): Url? {
       let url = Url.parse(input, base);
-      if (url == null) { bubble() } else { url }
+      if (url == null) { return null } else { url }
     }
 
-    let parseAgainst(input: String, base: String?): UrlRecord throws Bubble {
-      let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) };
+    let parseAgainst(input: String, base: String?): UrlRecord? {
+      let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
       parseRecord(input, baseRecord, base != null, null)
     }
 
@@ -39,9 +39,9 @@ errors](https://url.spec.whatwg.org/#validation-error) on the way. Most
 don't stop a URL from parsing, as browsers accept it, but each says
 what was off; when parsing fails, the last says why. Parsing notes them
 only when asked, so `parseUrl` doesn't slow down for them. A `base`
-that doesn't parse still bubbles, since it's the caller's own.
+that doesn't parse gives null, with no errors, since it's the caller's own.
 
-    export let checkUrl(input: String, base: String? = null): UrlCheck throws Bubble {
+    export let checkUrl(input: String, base: String? = null): UrlCheck? {
       Url.check(input, base)
     }
 
@@ -144,29 +144,29 @@ rejects internal types in their signatures.
       }
 
 As JavaScript's [`URL.parse`](https://url.spec.whatwg.org/#dom-url-parse):
-the same as `parseUrl`, but null where that bubbles.
+the same as `parseUrl`.
 
       public static parse(input: String, base: String? = null): Url? {
-        let record: UrlRecord? = parseAgainst(input, base) orelse null;
+        let record: UrlRecord? = parseAgainst(input, base);
         if (record == null) { null } else { Url.ofRecord(record) }
       }
 
 The same as `checkUrl`.
 
-      public static check(input: String, base: String? = null): UrlCheck throws Bubble {
-        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) };
+      public static check(input: String, base: String? = null): UrlCheck? {
+        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
         let log = new ErrorLog();
-        let record: UrlRecord? = parseRecord(input, baseRecord, base != null, log) orelse null;
+        let record: UrlRecord? = parseRecord(input, baseRecord, base != null, log);
         let url: Url? = if (record == null) { null } else { Url.ofRecord(record) };
         new UrlCheck(url, log.errors.toList(), log.strict.toList())
       }
 
 The same as `parseUrlSource`, in [source](source.temper.md).
 
-      public static parseSource(input: String, base: String? = null): UrlSource throws Bubble {
-        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) };
+      public static parseSource(input: String, base: String? = null): UrlSource? {
+        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
         let log = new ErrorLog();
-        let record = parseRecord(input, baseRecord, base != null, log);
+        let record = parseRecord(input, baseRecord, base != null, log) ?? return null;
         let pathEnd = if (log.queryStart >= 0) {
           log.queryStart - 1
         } else if (log.fragmentStart >= 0) {
@@ -194,7 +194,7 @@ As JavaScript's [`URL.canParse`](https://url.spec.whatwg.org/#dom-url-canparse):
 whether `parseUrl` would give a URL, without making one.
 
       public static canParse(input: String, base: String? = null): Boolean {
-        let record: UrlRecord? = parseAgainst(input, base) orelse null;
+        let record: UrlRecord? = parseAgainst(input, base);
         record != null
       }
 
@@ -413,13 +413,13 @@ Resolves `ref` against this URL, as `parseUrl(ref, hrefWithCredentials())`
 would (credentials and all, as the standard keeps them for a relative
 `ref`), but
 without parsing this one again: `ref` is parsed with this URL as its
-base. It bubbles where that fails; `tryResolve` gives null instead.
+base. It gives null where that fails, as `tryResolve` does.
 
-      public resolve(ref: String): Url throws Bubble {
-        Url.ofRecord(parseRecord(ref, toRecord(), true, null))
+      public resolve(ref: String): Url? {
+        Url.ofRecord(parseRecord(ref, toRecord(), true, null) ?? return null)
       }
 
-      public tryResolve(ref: String): Url? { resolve(ref) orelse null }
+      public tryResolve(ref: String): Url? { resolve(ref) }
 
 ## Setters
 
@@ -428,12 +428,12 @@ as methods that give a new URL, each named for the getter it sets:
 `url.withPathname("/b")` is JavaScript's `url.pathname = "/b"`. As in
 JavaScript, they don't fail: a value that can't be set leaves the URL
 as it was, or as far as the standard got, as `withHost("example.com:x")`
-changes the host but not the port. Only `withHref` bubbles, as setting
+changes the host but not the port. Only `withHref` can give null, where setting
 `href` throws, since it parses a whole new URL. It's JavaScript's
 `url.href = value`: it parses `value` exactly, so its credentials, if
 any, are kept, and the new URL's `hrefWithCredentials()` has them.
 
-      public withHref(href: String): Url throws Bubble { parseUrl(href) }
+      public withHref(href: String): Url? { parseUrl(href) }
 
 The scheme, as `https` or `https:`; anything after the colon is
 ignored.
@@ -613,7 +613,7 @@ whatever the parser changed, even where it then fails, as the standard's
 setters do, and gives the URL.
 
       private static applyOverride(record: UrlRecord, input: String, override: Int): Url {
-        let ignored: UrlRecord? = basicUrlParse(input, noBase, false, null, record, override) orelse null;
+        let ignored: UrlRecord? = basicUrlParse(input, noBase, false, null, record, override);
         Url.ofRecord(record)
       }
 
@@ -1082,21 +1082,21 @@ in `log`, if given.
 
     let parseRecord(
       rawInput: String, base: UrlRecord, hasBase: Boolean, log: ErrorLog?,
-    ): UrlRecord throws Bubble {
+    ): UrlRecord? {
       basicUrlParse(rawInput, base, hasBase, log, null, noOverride)
     }
 
 The standard's parser takes a URL to change, `target`, and a state
 `override` to start in, for the setters. Then it changes `target` in
 place, and where the standard says to return early, it returns it, or
-bubbles where it says to return failure. Either way, what it changed
+gives null where it says to return failure. Either way, what it changed
 before stays changed, as the standard has it. Without an override,
 `target` is null, and the parser makes a new URL.
 
     let basicUrlParse(
       rawInput: String, base: UrlRecord, hasBase: Boolean, log: ErrorLog?, target: UrlRecord?,
       override: Int,
-    ): UrlRecord throws Bubble {
+    ): UrlRecord? {
       if (log != null) {
         noteCleaning(log, rawInput);
       }
@@ -1162,7 +1162,7 @@ increases it, which here is `again`.
             state = noSchemeState;
             again = true;
           } else {
-            bubble();
+            return null;
           }
 
 ### Scheme State
@@ -1232,7 +1232,7 @@ A port that's the new scheme's default goes.
             pointer = String.begin;
             again = true;
           } else {
-            bubble();
+            return null;
           }
 
 ### No Scheme State
@@ -1243,7 +1243,7 @@ one, and not an opaque path, unless the input is only a fragment.
         } else if (state == noSchemeState) {
           if (!hasBase || (base.hasOpaquePath && c != char'#')) {
             note(log, "missing-scheme-non-relative-URL", input, pointer);
-            bubble();
+            return null;
           } else if (base.hasOpaquePath && c == char'#') {
             url.scheme = base.scheme;
             special = isSpecialScheme(url.scheme);
@@ -1410,7 +1410,7 @@ as `%40`. Then the parser goes back to read the host and port.
           } else if (c == eof || isAuthorityEnd(c, special)) {
             if (atSignSeen && authorityStart == pointer) {
               note(log, "host-missing", input, pointer);
-              bubble();
+              return null;
             }
             pointer = authorityStart;
             state = hostState;
@@ -1434,15 +1434,15 @@ port). A URL with credentials or a port can't lose its host.
           } else if (c == char':' && !insideBrackets) {
             if (bufferCount == 0) {
               note(log, "host-missing", input, pointer);
-              bubble();
+              return null;
             }
             if (override == hostnameState) {
-              bubble();
+              return null;
             }
             noteHostSpan(log, input, pointer, bufferCount);
             url.host = runHostParser(
               buffer.toString(), !special, log, startOf(log, input, pointer, bufferCount),
-            );
+            ) ?? return null;
             if (log != null) {
               log.spanEnd = -1;
               log.portStart = log.hostEnd + 1;
@@ -1453,15 +1453,15 @@ port). A URL with credentials or a port can't lose its host.
           } else if (c == eof || isAuthorityEnd(c, special)) {
             if (special && bufferCount == 0) {
               note(log, "host-missing", input, pointer);
-              bubble();
+              return null;
             }
             if (overridden && bufferCount == 0 && (hasCredentials(url) || url.port >= 0)) {
-              bubble();
+              return null;
             }
             noteHostSpan(log, input, pointer, bufferCount);
             url.host = runHostParser(
               buffer.toString(), !special, log, startOf(log, input, pointer, bufferCount),
-            );
+            ) ?? return null;
             if (log != null) {
               log.spanEnd = -1;
             }
@@ -1506,7 +1506,7 @@ ends at anything else, and must have a digit.
             portValue = portValue * 10 + c - char'0';
             if (portValue > 65535) {
               if (log == null) {
-                bubble();
+                return null;
               }
               portValue = 65536;
             }
@@ -1519,7 +1519,7 @@ ends at anything else, and must have a digit.
             if (bufferCount != 0) {
               if (portValue > 65535) {
                 noteAt(log, "port-out-of-range", startOf(log, input, pointer, bufferCount));
-                bubble();
+                return null;
               }
               url.port = if (portValue == defaultPort(url.scheme)) { -1 } else { portValue };
               if (overridden) {
@@ -1529,7 +1529,7 @@ ends at anything else, and must have a digit.
               bufferCount = 0;
             }
             if (overridden) {
-              bubble();
+              return null;
             }
             if (log != null) {
               log.spanEnd = -1;
@@ -1538,7 +1538,7 @@ ends at anything else, and must have a digit.
             again = true;
           } else {
             note(log, "port-invalid", input, pointer);
-            bubble();
+            return null;
           }
 
 ### File State
@@ -1638,7 +1638,7 @@ same as no host.
               noteHostSpan(log, input, pointer, bufferCount);
               let host = runHostParser(
                 text, !special, log, startOf(log, input, pointer, bufferCount),
-              );
+              ) ?? return null;
               if (log != null) {
                 log.spanEnd = -1;
               }
@@ -2017,7 +2017,7 @@ in most browsers.
 
     let originOf(scheme: String, host: String?, port: Int, path: String): String {
       if (scheme == "blob") {
-        let inner: UrlRecord? = parseRecord(path, noBase, false, null) orelse null;
+        let inner: UrlRecord? = parseRecord(path, noBase, false, null);
         if (inner == null) {
           return "null";
         } else if (inner.scheme == "http" || inner.scheme == "https") {
@@ -2045,31 +2045,31 @@ in most browsers.
 The README's examples.
 
     test("README examples") {
-      let url = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") orelse panic();
+      let url = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") ?? panic();
       assert(url.href == "https://example.com/b?q=1#top");
       assert(url.toString() == "https://***@example.com/b?q=1#top");
       assert(url.hrefWithCredentials() == "https://user@example.com/b?q=1#top");
       assert(url.hostname == "example.com");
       assert(url.pathname == "/b");
-      let relative = parseUrl("../c", "https://example.com/a/b") orelse panic();
+      let relative = parseUrl("../c", "https://example.com/a/b") ?? panic();
       assert(relative.href == "https://example.com/c");
       assert(Url.parse("https://exa mple.com") == null);
       assert(!Url.canParse("https://exa mple.com"));
-      let bad: Url? = parseUrl("https://exa mple.com") orelse null;
+      let bad: Url? = parseUrl("https://exa mple.com");
       assert(bad == null);
-      let check = checkUrl("https://exa mple.com") orelse panic();
+      let check = checkUrl("https://exa mple.com") ?? panic();
       assert(check.url == null);
       assert(check.errors.join(", ") { e => e.toString() } == "domain-invalid-code-point at 8");
-      let base = parseUrl("https://example.com/a/b") orelse panic();
-      assert((base.resolve("../c") orelse panic()).href == "https://example.com/c");
+      let base = parseUrl("https://example.com/a/b") ?? panic();
+      assert((base.resolve("../c") ?? panic()).href == "https://example.com/c");
       assert(url.scheme == "https");
       assert(url.portNumber == null);
       assert(url.hostKind == HostKind.domain);
-      assert((parseUrl("http://0x7f.1/") orelse panic()).hostKind == HostKind.ipv4);
+      assert((parseUrl("http://0x7f.1/") ?? panic()).hostKind == HostKind.ipv4);
       assert(url.sameOrigin(base));
-      let host = parseHost("0x7f.1") orelse panic();
+      let host = parseHost("0x7f.1") ?? panic();
       assert(host.kind == HostKind.ipv4 && host.serialized == "127.0.0.1");
-      let international = parseUrl("https://Bücher.example") orelse panic();
+      let international = parseUrl("https://Bücher.example") ?? panic();
       assert(international.hostname == "xn--bcher-kva.example");
       assert(domainToUnicode("xn--bcher-kva.example") == "bücher.example");
       let moved = url.withHost("example.org:8443").withPathname("/c d").withHash("");
@@ -2084,7 +2084,7 @@ The README's examples.
     }
 
 Parsing, nullable parsing, and checking agree; a base that doesn't
-parse fails each, and bubbles from `checkUrl`.
+parse fails each, and gives null from `checkUrl`.
 
     test("parse names") {
       assert(Url.canParse("https://example.com/"));
@@ -2094,7 +2094,7 @@ parse fails each, and bubbles from `checkUrl`.
       assert(Url.parse("a", "not a base") == null);
       let parsed = Url.parse("a", "https://example.com/b/c");
       assert(parsed != null && parsed.href == "https://example.com/b/a");
-      let rejected: UrlCheck? = checkUrl("a", "not a base") orelse null;
+      let rejected: UrlCheck? = checkUrl("a", "not a base");
       assert(rejected == null) { "checkUrl bubbles for a base that doesn't parse" };
     }
 
@@ -2121,8 +2121,8 @@ does, for every kind of path and base.
         "foo:", "x",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let base = parseUrl(cases[k]) orelse panic();
-        let expected: Url? = parseUrl(cases[k + 1], cases[k]) orelse null;
+        let base = parseUrl(cases[k]) ?? panic();
+        let expected: Url? = parseUrl(cases[k + 1], cases[k]);
         let actual = base.tryResolve(cases[k + 1]);
         if (expected == null) {
           assert(actual == null) { "${cases[k + 1]} against ${cases[k]} must fail" };
@@ -2132,7 +2132,7 @@ does, for every kind of path and base.
           };
         }
       }
-      let mailto = parseUrl("mailto:someone@example.com") orelse panic();
+      let mailto = parseUrl("mailto:someone@example.com") ?? panic();
       assert(mailto.tryResolve("x") == null);
     }
 
@@ -2146,22 +2146,22 @@ The typed parts, origins, equality, and strings.
         "https://1.2.3.4./", "ipv4", "https://xn--bcher-kva.example/", "domain",
       ];
       for (var k = 0; k < kinds.length; k += 2) {
-        let url = parseUrl(kinds[k]) orelse panic();
+        let url = parseUrl(kinds[k]) ?? panic();
         let kind = url.hostKind;
         let name = if (kind == null) { "none" } else { kind.toString() };
         assert(name == kinds[k + 1]) { "${kinds[k]}: ${name}" };
       }
-      let url = parseUrl("HTTPS://example.com:8080/") orelse panic();
+      let url = parseUrl("HTTPS://example.com:8080/") ?? panic();
       assert(url.scheme == "https" && url.protocol == "https:");
       assert(url.portNumber == 8080 && url.port == "8080");
-      assert((parseUrl("https://example.com:443/") orelse panic()).portNumber == null);
-      assert((parseUrl("foo://h:0/") orelse panic()).portNumber == 0);
+      assert((parseUrl("https://example.com:443/") ?? panic()).portNumber == null);
+      assert((parseUrl("foo://h:0/") ?? panic()).portNumber == 0);
       assert(url.withPortNumber(9000).port == "9000" && url.withPortNumber(443).port == "");
       assert(url.withPortNumber(null).href == "https://example.com/");
       assert(url.withPortNumber(65536).port == "8080" && url.withPortNumber(-1).port == "8080");
-      assert((parseUrl("file:///a") orelse panic()).withPortNumber(80).port == "");
+      assert((parseUrl("file:///a") ?? panic()).withPortNumber(80).port == "");
       let same(a: String, b: String): Boolean {
-        (parseUrl(a) orelse panic()).sameOrigin(parseUrl(b) orelse panic())
+        (parseUrl(a) ?? panic()).sameOrigin(parseUrl(b) ?? panic())
       }
       assert(same("https://example.com/a", "https://EXAMPLE.com:443/b?c"));
       assert(!same("https://example.com/", "http://example.com/"));
@@ -2170,12 +2170,12 @@ The typed parts, origins, equality, and strings.
       assert(same("blob:https://example.com/uuid", "https://example.com/"));
       assert(!same("data:text/plain,a", "data:text/plain,a"));
       assert(!same("file:///a", "file:///a"));
-      let data = parseUrl("data:,a") orelse panic();
+      let data = parseUrl("data:,a") ?? panic();
       assert(!data.sameOrigin(data));
-      let a = parseUrl("HTTP://Example.com/./a") orelse panic();
-      let b = parseUrl("http://example.com/a") orelse panic();
+      let a = parseUrl("HTTP://Example.com/./a") ?? panic();
+      let b = parseUrl("http://example.com/a") ?? panic();
       assert(a == b);
-      assert(a != (parseUrl("http://example.com/a#") orelse panic()));
+      assert(a != (parseUrl("http://example.com/a#") ?? panic()));
       assert(a.toString() == "http://example.com/a");
     }
 
@@ -2206,36 +2206,36 @@ case is the input, `toString`, `href`, and `hrefWithCredentials()`.
         "https://example.com/a|b", "https://u%7Cv:p@example.com/a|b",
       ];
       for (var k = 0; k < cases.length; k += 4) {
-        let url = parseUrl(cases[k]) orelse panic();
+        let url = parseUrl(cases[k]) ?? panic();
         assert(url.toString() == cases[k + 1]) { "${cases[k]} as a string" };
         assert(url.href == cases[k + 2]) { "${cases[k]} href" };
         assert(url.hrefWithCredentials() == cases[k + 3]) { "${cases[k]} hrefWithCredentials" };
         let problem = credentialsProblem(url);
         assert(problem == "") { problem };
       }
-      let secret = parseUrl("https://alice:hunter2@example.com/") orelse panic();
+      let secret = parseUrl("https://alice:hunter2@example.com/") ?? panic();
       for (let text of [secret.toString(), secret.href, secret.strictHref]) {
         assert(text.split("alice").length == 1 && text.split("hunter2").length == 1) {
           "a credential leaked"
         };
       }
       assert(secret.strictHrefWithCredentials() == "https://alice:hunter2@example.com/");
-      assert(secret == (parseUrl("https://alice:hunter2@example.com/") orelse panic()));
+      assert(secret == (parseUrl("https://alice:hunter2@example.com/") ?? panic()));
       assert(secret != secret.withoutCredentials());
       assert(secret.href == secret.withoutCredentials().href);
       assert(!secret.sameDocument(secret.withoutCredentials()));
       assert(secret.withoutCredentials().hrefWithCredentials() == "https://example.com/");
       assert(secret.withPassword("").toString() == "https://***@example.com/");
       assert(secret.withUsername("").toString() == "https://:***@example.com/");
-      let resolved = secret.resolve("/b") orelse panic();
+      let resolved = secret.resolve("/b") ?? panic();
       assert(resolved.hrefWithCredentials() == "https://alice:hunter2@example.com/b") {
         "resolving keeps credentials"
       };
-      let set = secret.withHref("https://bob:pw@example.org/") orelse panic();
+      let set = secret.withHref("https://bob:pw@example.org/") ?? panic();
       assert(set.username() == "bob" && set.hrefWithCredentials() == "https://bob:pw@example.org/") {
         "withHref keeps credentials"
       };
-      let plain = parseUrl("https://example.com/?token=abc") orelse panic();
+      let plain = parseUrl("https://example.com/?token=abc") ?? panic();
       assert(plain.withoutCredentials() == plain);
       assert(plain.href == plain.hrefWithCredentials() && plain.strictHref == plain.strictHrefWithCredentials());
       assert(plain.toString() == plain.href) { "no credentials" };
@@ -2275,14 +2275,14 @@ Checking hosts, unlike domain to ASCII, which passes all of these.
         "example.com.", "domain", "example.com.",
       ];
       for (var k = 0; k < good.length; k += 3) {
-        let host = parseHost(good[k]) orelse panic();
+        let host = parseHost(good[k]) ?? panic();
         assert(host.kind.toString() == good[k + 1] && host.serialized == good[k + 2]) {
           "${good[k]}: ${host.kind.toString()} ${host.toString()}"
         };
       }
       for (let input of ["", "exa mple.com", "example.com:80", "1.2.3.256", "[::1", "::1",
         "a/b", "xn--tešla", "user@example.com", "%zz"]) {
-        let host: Host? = parseHost(input) orelse null;
+        let host: Host? = parseHost(input);
         assert(host == null) { "${input} must fail" };
       }
     }
@@ -2351,7 +2351,7 @@ where parsing fails, and the errors.
       for (var k = 0; k < cases.length; k += 4) {
         let input = cases[k];
         let base: String? = if (cases[k + 1] == "") { null } else { cases[k + 1] };
-        let check = checkUrl(input, base) orelse panic();
+        let check = checkUrl(input, base) ?? panic();
         let url = check.url;
         let href = if (url == null) { "" } else { url.hrefWithCredentials() };
         let errors = check.errors.join(", ") { e => e.toString() };

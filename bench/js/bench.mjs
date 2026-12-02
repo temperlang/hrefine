@@ -20,19 +20,11 @@ const urls = readLines("urls.txt").map((line) => {
 const domains = readLines("domains.txt");
 
 function parse([input, base]) {
-  try {
-    return hrefine.parseUrl(input, base).hrefWithCredentials();
-  } catch {
-    return "fail";
-  }
+  return hrefine.parseUrl(input, base)?.hrefWithCredentials() ?? "fail";
 }
 
 function toAscii(domain) {
-  try {
-    return hrefine.domainToAscii(domain);
-  } catch {
-    return "fail";
-  }
+  return hrefine.domainToAscii(domain) ?? "fail";
 }
 
 // Nanoseconds per item, after warming up for `seconds`, running

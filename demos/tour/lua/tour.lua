@@ -88,17 +88,10 @@ for _, input in ipairs({
   local parsed = null_to_nil(check.url)  -- snippet: errors
   print(input .. ": " .. (parsed and parsed.href or "not a URL") .. " (" .. table.concat(errors, ", ") .. ")")  -- snippet: errors
 end
--- Url.parse gives null where parseUrl raises, and Url.canParse says only
--- whether it would parse, as in JavaScript.
-print("nullable parse: " .. (null_to_nil(Url.parse("setup.html")) == nil and "nothing" or "a URL"))
+-- parseUrl and Url.parse give null where JavaScript's URL throws, so
+-- checkUrl says why, and Url.canParse says only whether it would parse.
+print("nullable parse: " .. (null_to_nil(parseUrl("setup.html")) == nil and "nothing" or "a URL"))
 print("can parse: " .. tostring(Url.canParse("setup.html")))
--- parseUrl raises an error, which pcall catches. It's Temper's bubble,
--- whose message is only "Bubble", so checkUrl says why.
-if pcall(parseUrl, "setup.html") then
-  print("throwing parse: parsed")
-else
-  print("throwing parse: throws")
-end
 
 section("4. International domain names")
 
@@ -107,8 +100,8 @@ local idn = parseUrl("https://Bücher.example/straße?q=ü")
 print("hostname: " .. idn.hostname)
 print("href: " .. idn.href)
 for _, domain in ipairs({ "Bücher.Example", "faß.de", "☕.example", "xn--tešla" }) do
-  local ok, ascii = pcall(domainToAscii, domain)
-  if ok then
+  local ascii = null_to_nil(domainToAscii(domain))
+  if ascii then
     print("to ASCII: " .. domain .. " -> " .. ascii)
   else
     print("to ASCII: " .. domain .. " fails")
@@ -187,8 +180,8 @@ end
 -- Check hosts from configuration with parseHost, which domainToAscii isn't
 -- for: it passes all three.
 for _, input in ipairs({ "example.com", "0x7f.1", "exa mple.com" }) do
-  local ok, host = pcall(parseHost, input)
-  if ok then
+  local host = null_to_nil(parseHost(input))
+  if host then
     print("host " .. input .. ": " .. host.kind:toString() .. " " .. host.serialized)
   else
     print("host " .. input .. ": not a host")
@@ -289,14 +282,12 @@ for _, input in ipairs(inputs) do  -- snippet: policy
   end  -- snippet: policy
 end  -- snippet: policy
 -- withPorts allows ports beyond the default, and withHosts takes exact
--- hosts. A bad entry, such as a host with a port, raises an error, which
--- pcall catches, rather than matching nothing.
+-- hosts. A bad entry, such as a host with a port, gives null, rather than
+-- matching nothing.
 local more = policy:withPorts({ 8443 }):check("https://example.com:8443/")
 print("with port 8443: " .. (more.passed and more.url.href or "refuse, " .. more:toString()))
-if pcall(function() return UrlPolicy.fetch:withHosts({ "example.com:443" }) end) then
-  print("allowlist example.com:443: taken")
-else
-  print("allowlist example.com:443: throws")
+if null_to_nil(UrlPolicy.fetch:withHosts({ "example.com:443" })) == nil then
+  print("allowlist example.com:443: refused")
 end
 
 -- Strict mode refuses what the standard accepts but notes as an error, as

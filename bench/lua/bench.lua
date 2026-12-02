@@ -8,7 +8,7 @@ local clock = os.clock -- CPU time, the best Lua's standard library has
 
 -- Temper's runtime first, so the library's own load is timed alone.
 local t0 = clock()
-require("temper-core")
+local null_to_nil = require("temper-core").null_to_nil
 local t1 = clock()
 local hrefine = require("hrefine")
 local load = clock() - t1
@@ -30,13 +30,12 @@ end
 local domains = readLines("domains.txt")
 
 local function parse(pair)
-  local ok, href = pcall(function() return hrefine.parseUrl(pair[1], pair[2]):hrefWithCredentials() end)
-  return ok and href or "fail"
+  local url = null_to_nil(hrefine.parseUrl(pair[1], pair[2]))
+  return url and url:hrefWithCredentials() or "fail"
 end
 
 local function toAscii(domain)
-  local ok, ascii = pcall(hrefine.domainToAscii, domain)
-  return ok and ascii or "fail"
+  return null_to_nil(hrefine.domainToAscii(domain)) or "fail"
 end
 
 -- Nanoseconds per item, after warming up for `seconds`, running over

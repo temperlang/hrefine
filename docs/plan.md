@@ -186,15 +186,16 @@ Close to the URL Standard's `URL` interface, which the tests check and
 people know, with JavaScript's names, revised after the tours
 (2026-10-29, below); to refine before 1.0:
 
-- `parseUrl(input: String, base: String? = null): Url throws Bubble`:
-  the basic URL parser, failing (bubbling) where the standard fails, as
-  `new URL()` throws. `Url.parse` gives `Url?` instead, as `URL.parse`
-  does, and `Url.canParse` a `Boolean`.
-- `checkUrl(input: String, base: String? = null): UrlCheck throws Bubble`:
+- `parseUrl(input: String, base: String? = null): Url?`:
+  the basic URL parser, null where the standard fails, where
+  `new URL()` throws. `Url.parse` is the same, as `URL.parse`
+  is, and `Url.canParse` gives a `Boolean`. (Both threw, as
+  `new URL()` does, until Temper dropped failures, 2026-12-01.)
+- `checkUrl(input: String, base: String? = null): UrlCheck?`:
   the URL or null, and the standard's validation errors, each a
   `ValidationError` with its `name` and `position` (in code points of
   the input as given: where the parser was, or where the host or port
-  at fault starts). It bubbles only for a base that doesn't parse. The
+  at fault starts). It's null only for a base that doesn't parse. The
   parser notes errors at the standard's points into a log that's null
   for `parseUrl`, so normal parsing pays only null checks in rare
   branches and one per run of code points.
@@ -204,8 +205,8 @@ people know, with JavaScript's names, revised after the tours
   "Credentials"),
   `host`, `hostname`, `port`, `pathname`, `search`, and `hash`; typed
   parts beside them: `scheme`, `portNumber: Int?`, and
-  `hostKind: HostKind?`; `resolve(ref): Url throws Bubble` and
-  `tryResolve(ref): Url?`, against the parsed URL without reparsing it;
+  `hostKind: HostKind?`; `resolve(ref): Url?` and
+  `tryResolve(ref): Url?` (the same), against the parsed URL without reparsing it;
   `sameOrigin(other)`, false for opaque origins; `toString()` giving
   the URL with credentials masked (see "Credentials", below);
   `withoutCredentials()`; and `==` comparing whole URLs. Its constructor is private, so a
@@ -214,9 +215,9 @@ people know, with JavaScript's names, revised after the tours
 - `HostKind`: `domain`, `ipv4`, `ipv6`, `opaque`, and `empty`, as a
   class with a private constructor and one static instance of each, so
   identity comparison works in every language.
-- `parseHost(input: String): Host throws Bubble`: the host parser, as
+- `parseHost(input: String): Host?`: the host parser, as
   for a special URL, giving the `kind` and `serialized` host.
-- `domainToAscii(domain: String): String throws Bubble` and
+- `domainToAscii(domain: String): String?` and
   `domainToUnicode(domain: String): String`: the standard's domain to
   ASCII and domain to Unicode (IDNA), as in Node's `url` module, for
   converting and showing a domain. Not checks; `parseHost` is.
@@ -252,7 +253,8 @@ Hrefine's own, which stay open in Temper.
   *Done:* `Url.parse` is nullable and `Url.canParse` a boolean, so the
   tours' `tryParse` helpers are gone, and `checkUrl` gives the
   standard's validation errors, with positions. The bubbles themselves
-  are still bare (Temper's).
+  are still bare (Temper's). (Since 2026-12-01, Temper has no
+  failures, so these give null in every language.)
 - **One parse function:** `parseUrl` and `Url.parse` did the same, but
   JavaScript's `URL.parse` returns null where Hrefine's threw.
   *Done:* JavaScript's names, exactly: `parseUrl` throws, `Url.parse`
@@ -456,20 +458,21 @@ policy with one more rule, and `policy.check(input)` giving a
   other clients may. Allowlist entries are parsed with `parseHost`, so
   they're lowercased, in Punycode, and canonical, and compared ignoring
   a trailing dot.
-- **Allowlists bubble on bad entries** (decided 2026-11-02, breaking):
+- **Allowlists refuse bad entries** (decided 2026-11-02, breaking):
   `withHosts(list)` takes exact hosts, and `withSubdomainsOf(list)`
   domains and the names under them, in place of `withHosts(list,
   subdomains)` and its bare `true`. A policy can have both, and a host
   passes if either allows it. An entry that isn't a host
   (`example.com:443`, `https://example.com/`, `*.example.com`, an empty
-  one, or, for `withSubdomainsOf`, an address) bubbles, rather than
+  one, or, for `withSubdomainsOf`, an address) gives a null policy
+  (it bubbled before 2026-12-01), rather than
   matching nothing, so a mistake in configuration fails where the
   policy is built. Like every `with` method, each call replaces its
   list rather than adding to it.
 - **Ports** (decided 2026-11-02): `UrlPolicy.fetch` allows only each
   scheme's default port, which the parser drops anyway, so
   `https://example.com:443/` passes and `https://example.com:6379/`
-  doesn't; `withPorts(list)` allows others, and bubbles on a number
+  doesn't; `withPorts(list)` allows others, and gives null for a number
   outside 0 to 65,535. `UrlPolicy.any` allows any port.
 - **Special addresses** come from IANA's IPv4 and IPv6 special-purpose
   registries (blocks not globally reachable), multicast and everything
@@ -727,7 +730,7 @@ written. On top of source spans:
   that text parsed again, canonical, as `parseUrl` gives it. Nothing
   about the new text is trusted until parsed: if it doesn't parse, or
   its `url` isn't what the matching `Url` setter gives, the edit
-  bubbles.
+  gives null.
 - **Escaping:** the new part is escaped only as much as it must be to
   mean what the setter means (an `@` in a username as `%40`, `#` in a
   path as `%23`), not normalized, so the rest of the text keeps its

@@ -15,7 +15,7 @@ the case waits for IDNA; and the expected href, origin, protocol, username, pass
 
 `Url.canParse` and `checkUrl` must agree with `parseUrl`, and
 `checkUrl` must say why where parsing fails: a base that doesn't parse
-bubbles, and otherwise the URL fails with at least one error. And each
+gives null, and otherwise the URL fails with at least one error. And each
 URL's [strict form](strict.temper.md) must be RFC 3986, and mean the
 same URL. The standard's href is `hrefWithCredentials()`, and `href` and
 `strictHref` must be the same without the credentials
@@ -23,18 +23,18 @@ same URL. The standard's href is `hrefWithCredentials()`, and `href` and
 
     let otherWays(input: String, base: String?, url: Url?): String {
       let baseFails = base != null && !Url.canParse(base);
-      let checked: UrlCheck? = checkUrl(input, base) orelse null;
+      let checked: UrlCheck? = checkUrl(input, base);
       var problem = "";
       if (Url.canParse(input, base) != (url != null)) {
         problem = "canParse disagrees";
       } else if (checked == null) {
         if (!baseFails) {
-          problem = "checkUrl bubbles";
+          problem = "checkUrl gives null";
         }
       } else {
         let checkedUrl = checked.url;
         if (baseFails) {
-          problem = "checkUrl doesn't bubble for a bad base";
+          problem = "checkUrl doesn't give null for a bad base";
         } else if (checkedUrl == null) {
           if (url != null) {
             problem = "checkUrl fails";
@@ -69,7 +69,7 @@ same URL. The standard's href is `hrefWithCredentials()`, and `href` and
         let input = data[i];
         let base: String? = if (data[i + 1] == "y") { data[i + 2] } else { null };
         let mustFail = data[i + 3] == "y";
-        let url: Url? = parseUrl(input, base) orelse null;
+        let url: Url? = parseUrl(input, base);
         var problem = "";
         if (url == null) {
           problem = if (mustFail) { "" } else { "failed to parse" };

@@ -36,7 +36,6 @@ setup.html: not a URL (missing-scheme-non-relative-URL at 0)
 https:example.com/a b: https://example.com/a%20b (special-scheme-missing-following-solidus at 6, invalid-URL-unit at 19)
 nullable parse: nothing
 can parse: false
-throwing parse: throws
 
 ## 4. International domain names
 hostname: xn--bcher-kva.example
@@ -111,7 +110,7 @@ https://localhost./: refuse, specialHost: localhost. is loopback (RFC 6761)
 https://exаmple.com/: refuse, host: xn--exmple-4nf.com
 https://example.com:6379/: refuse, port: 6379
 with port 8443: https://example.com:8443/
-allowlist example.com:443: throws
+allowlist example.com:443: refused
 strict https://example.com/a b: https://example.com/a%20b
 strict http://0x7f.1/: refuse, IPv4-non-decimal-part at 7, IPv4-non-canonical at 7
 strict https://example.com\a: refuse, invalid-reverse-solidus at 19

@@ -14,8 +14,8 @@ contain other secrets, such as `?token=` in a query, so don't log it.
 
 ```temper inert
 let shown = UrlDisplay.addressBar;
-shown.format(parseUrl("https://user@xn--bcher-kva.example/") orelse panic()); // "https://bücher.example"
-shown.format(parseUrl("https://xn--pple-43d.com/caf%C3%A9") orelse panic()); // "https://xn--pple-43d.com/café"
+shown.format(parseUrl("https://user@xn--bcher-kva.example/") ?? panic()); // "https://bücher.example"
+shown.format(parseUrl("https://xn--pple-43d.com/caf%C3%A9") ?? panic()); // "https://xn--pple-43d.com/café"
 ```
 
 ## Formatting
@@ -367,7 +367,7 @@ label can show in Unicode, such as `gõogle.com`, where Chromium keeps
 A domain that isn't valid stays as it is, lowercased.
 
     export let domainToDisplay(domain: String): String {
-      let ascii = domainToAscii(domain) orelse asciiLowercase(domain);
+      let ascii = domainToAscii(domain) ?? asciiLowercase(domain);
       if (!hasXnLabel(ascii)) {
         return ascii;
       }
@@ -383,7 +383,7 @@ A domain that isn't valid stays as it is, lowercased.
         return label;
       }
       let unicode = domainToUnicode(label);
-      let back = domainToAscii(unicode) orelse "";
+      let back = domainToAscii(unicode) ?? "";
       if (back == label && isShownLabel(unicode, tld)) { unicode } else { label }
     }
 
@@ -788,10 +788,10 @@ allows (`.рф`, `.ru`); and `þ` under `.is` and `ə` under `.az`.
         "\u{430}\u{440}\u{440}\u{4CF}\u{435}.ru", "bücher-123.example",
       ];
       for (var k = 0; k < shown.length; k += 1) {
-        let lower = domainToUnicode(domainToAscii(shown[k]) orelse panic());
+        let lower = domainToUnicode(domainToAscii(shown[k]) ?? panic());
         let got = domainToDisplay(shown[k]);
         assert(got == lower) { "${shown[k]}: ${got}" };
-        assert(domainToDisplay(domainToAscii(shown[k]) orelse panic()) == lower) { shown[k] };
+        assert(domainToDisplay(domainToAscii(shown[k]) ?? panic()) == lower) { shown[k] };
       }
 
 Kept as `xn--`, by rule: mixed scripts (Cyrillic `а` with Latin
@@ -820,7 +820,7 @@ Latin letter, and a dot above after `i`, or an accent after Han); `þ` and
         "ðing.example", "əla.com",
       ];
       for (var k = 0; k < kept.length; k += 1) {
-        let ascii = domainToAscii(kept[k]) orelse panic();
+        let ascii = domainToAscii(kept[k]) ?? panic();
         assert(domainToDisplay(kept[k]) == ascii) { "${kept[k]}: ${domainToDisplay(kept[k])}" };
       }
       assert(domainToDisplay("xn--pple-43d.com") == "xn--pple-43d.com");
@@ -828,7 +828,7 @@ Latin letter, and a dot above after `i`, or an accent after Han); `þ` and
       // A label not in normal form, e and a combining acute, keeps xn--.
       let decomposed = new StringBuilder();
       decomposed.append("xn--");
-      punycodeEncode([0x63, 0x61, 0x66, 0x65, 0x301], decomposed) orelse panic();
+      assert(punycodeEncode([0x63, 0x61, 0x66, 0x65, 0x301], decomposed));
       let label = decomposed.toString();
       assert(domainToDisplay("${label}.example") == "${label}.example") { label };
     }
@@ -850,7 +850,7 @@ kept in pairs where it can be.
         "\u{30D8}\u{30EB}\u{30D7}.jp", "\u{5341}\u{5206}.cn",
       ];
       for (var k = 0; k < shown.length; k += 1) {
-        let lower = domainToUnicode(domainToAscii(shown[k]) orelse panic());
+        let lower = domainToUnicode(domainToAscii(shown[k]) ?? panic());
         assert(domainToDisplay(shown[k]) == lower) { "${shown[k]}: ${domainToDisplay(shown[k])}" };
       }
       let kept = [
@@ -870,11 +870,11 @@ kept in pairs where it can be.
         "\u{30AB}\u{30FB}.jp", "1\u{30FB}\u{30AB}.jp", "ab\u{5DE5}.cn", "\u{5341}ab.cn",
       ];
       for (var k = 0; k < kept.length; k += 1) {
-        let ascii = domainToAscii(kept[k]) orelse panic();
+        let ascii = domainToAscii(kept[k]) ?? panic();
         assert(domainToDisplay(kept[k]) == ascii) { "${kept[k]}: ${domainToDisplay(kept[k])}" };
       }
       // Bengali digit look-alikes, even under a Bengali top-level domain.
-      let digits = domainToAscii("\u{9EA}\u{9ED}") orelse panic();
+      let digits = domainToAscii("\u{9EA}\u{9ED}") ?? panic();
       let bangla = "\u{9AC}\u{9BE}\u{982}\u{9B2}\u{9BE}";
       assert(domainToDisplay("\u{9EA}\u{9ED}.${bangla}") == "${digits}.${bangla}") { digits };
     }
@@ -911,26 +911,26 @@ Formatting a URL, with each option.
         "file:///C:/",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let url = parseUrl(cases[k]) orelse panic();
+        let url = parseUrl(cases[k]) ?? panic();
         let got = UrlDisplay.addressBar.format(url);
         assert(got == cases[k + 1]) { "${cases[k]}: ${got}" };
-        let back = parseUrl(got) orelse panic();
+        let back = parseUrl(got) ?? panic();
         assert(back.href == url.href) { "${got} parses back to ${back.href}" };
       }
-      let withAll = parseUrl("https://user:pw@xn--bcher-kva.example/?#top") orelse panic();
-      let bare = parseUrl("https://xn--bcher-kva.example/#top") orelse panic();
+      let withAll = parseUrl("https://user:pw@xn--bcher-kva.example/?#top") ?? panic();
+      let bare = parseUrl("https://xn--bcher-kva.example/#top") ?? panic();
       let quiet = UrlDisplay.addressBar.withFragment(false);
       assert(quiet.format(withAll) == "https://bücher.example/?");
       assert(quiet.format(bare) == "https://bücher.example");
       assert(quiet.withRootSlash(true).format(bare) == "https://bücher.example/");
       assert(UrlDisplay.addressBar.format(bare) == "https://bücher.example/#top");
-      let root = parseUrl("https://example.com") orelse panic();
+      let root = parseUrl("https://example.com") ?? panic();
       assert(UrlDisplay.addressBar.withRootSlash(true).format(root) == "https://example.com/");
       assert(UrlDisplay.addressBar.withRootSlash(true).withRootSlash(false).format(root) == "https://example.com");
       let ascii = UrlDisplay.addressBar.withUnicodeHosts(false).withDecoding(false);
-      let encoded = parseUrl("https://xn--bcher-kva.example/caf%C3%A9") orelse panic();
+      let encoded = parseUrl("https://xn--bcher-kva.example/caf%C3%A9") ?? panic();
       assert(ascii.format(encoded) == encoded.href);
-      let opaque = parseUrl("foo:x") orelse panic();
+      let opaque = parseUrl("foo:x") ?? panic();
       assert(UrlDisplay.addressBar.format(opaque) == "foo:x") { "opaque" };
     }
 
@@ -947,7 +947,7 @@ the password.
       ];
       let shown = UrlDisplay.addressBar.withCredentials(true);
       for (var k = 0; k < cases.length; k += 3) {
-        let url = parseUrl(cases[k]) orelse panic();
+        let url = parseUrl(cases[k]) ?? panic();
         let hidden = UrlDisplay.addressBar.format(url);
         assert(hidden == cases[k + 1]) { "${cases[k + 1]} hidden" };
         assert(shown.format(url) == cases[k + 2]) { "${cases[k + 2]} shown" };
@@ -964,21 +964,21 @@ The README's examples.
 
     test("README display examples") {
       let shown = UrlDisplay.addressBar;
-      let url = parseUrl("https://user@xn--bcher-kva.example/") orelse panic();
+      let url = parseUrl("https://user@xn--bcher-kva.example/") ?? panic();
       assert(shown.format(url) == "https://bücher.example");
       assert(domainToDisplay("xn--pple-43d.com") == "xn--pple-43d.com");
-      let page = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") orelse panic();
+      let page = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") ?? panic();
       assert(page.sameDocument(page.withHash("other")));
       assert(!(page == page.withHash("other")));
-      assert(page.sameDocument(parseUrl("https://user@example.com/b?q=1") orelse panic()));
-      assert(!page.sameDocument(parseUrl("https://user@example.com/b?q=2") orelse panic()));
-      let source = parseUrlSource(" https://EXAMPLE.com/a\tb") orelse panic();
+      assert(page.sameDocument(parseUrl("https://user@example.com/b?q=1") ?? panic()));
+      assert(!page.sameDocument(parseUrl("https://user@example.com/b?q=2") ?? panic()));
+      let source = parseUrlSource(" https://EXAMPLE.com/a\tb") ?? panic();
       let host = source.hostSpan;
       assert(host != null && host.asWritten == "EXAMPLE.com" && host.start == 9 && host.length == 11);
       assert(source.url.href == "https://example.com/ab") { "decisions use url" };
       assert(page.toString() == "https://***@example.com/b?q=1#top");
       assert(page.withoutCredentials().href == "https://example.com/b?q=1#top");
-      let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) orelse panic();
+      let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) ?? panic();
       assert(policy.check("https://api.example.com/").url != null);
       assert(
         policy.check("https://127.0.0.1/").toString() ==

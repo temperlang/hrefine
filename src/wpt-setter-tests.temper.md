@@ -15,7 +15,7 @@ Each case is 25 strings: the part to set, the URL, and the new
 value; then, for each of href, origin, protocol, username, password, host, hostname, port, pathname, search, and hash,
 `y` and the value it must have, or `n` and nothing.
 
-    let setPart(url: Url, part: String, value: String): Url throws Bubble {
+    let setPart(url: Url, part: String, value: String): Url? {
       when (part) {
         "href" -> url.withHref(value);
         "protocol" -> url.withProtocol(value);
@@ -58,11 +58,11 @@ value; then, for each of href, origin, protocol, username, password, host, hostn
       for (var i = 0; i < data.length; i += stride) {
         cases += 1;
         let part = data[i];
-        let url = parseUrl(data[i + 1]) orelse panic();
-        let changed: Url? = setPart(url, part, data[i + 2]) orelse null;
+        let url = parseUrl(data[i + 1]) ?? panic();
+        let changed: Url? = setPart(url, part, data[i + 2]);
         var problem = "";
         if (changed == null) {
-          problem = "bubbled";
+          problem = "gave null";
         } else {
           problem = strictProblem(changed);
           if (problem == "") {

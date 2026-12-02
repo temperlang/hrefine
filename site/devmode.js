@@ -31,7 +31,7 @@ export const SPOTS = [
   {
     id: "hero",
     title: "Which host?",
-    about: "`parseUrl` reads a URL as browsers do, and `hostname` gives its host, in ASCII. It throws where the standard fails; `Url.parse` gives null instead.",
+    about: "`parseUrl` reads a URL as browsers do, and `hostname` gives its host, in ASCII. It gives null where the standard fails, as `Url.parse` does.",
     target: () => find(".hero-demo .the-url code"),
   },
   {

@@ -18,7 +18,7 @@ For a URL your server fetches on someone's behalf, start from
 allowlist if you have one:
 
 ```temper inert
-let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) orelse panic();
+let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) ?? panic();
 let result = policy.check(input);
 if (result.url != null) { fetchUrl(result.url.href) } else { log(result.toString()) }
 ```
@@ -202,12 +202,12 @@ and `0x7f.1` mean `example.com`, `xn--bcher-kva.example`, and
 `127.0.0.1`, and compared with the URL's parsed host, ignoring a
 trailing dot on either. An entry that isn't a host, such as
 `example.com:443`, `https://example.com/`, `*.example.com`, `::1`
-without brackets, or an empty one, bubbles, so a mistake in
-configuration fails where the policy is built, rather than refusing or
+without brackets, or an empty one, gives null, so a mistake in
+configuration shows where the policy is built, rather than refusing or
 allowing hosts later.
 
-      public withHosts(hosts: List<String>): UrlPolicy throws Bubble {
-        let parsed = allowedHosts(hosts, false);
+      public withHosts(hosts: List<String>): UrlPolicy? {
+        let parsed = allowedHosts(hosts, false) ?? return null;
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, parsed, domains, ports,
           origin, pathOnly,
@@ -218,10 +218,10 @@ allowing hosts later.
 as `api.example.com` and `a.b.example.com` are under `example.com`, but
 `evilexample.com` isn't. Each entry is read as for `withHosts`, and
 must be a domain, since an address has no names under it; anything
-else bubbles.
+else gives null.
 
-      public withSubdomainsOf(domains: List<String>): UrlPolicy throws Bubble {
-        let parsed = allowedHosts(domains, true);
+      public withSubdomainsOf(domains: List<String>): UrlPolicy? {
+        let parsed = allowedHosts(domains, true) ?? return null;
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, hosts, parsed, ports,
           origin, pathOnly,
@@ -231,16 +231,16 @@ else bubbles.
 **Ports:** the URL's port must be its scheme's default, as 443 is for
 `https`, or one of `ports`. The parser drops a default port written out,
 so `https://example.com:443/` passes, with no port. A number that can't
-be a port, outside 0 to 65,535, bubbles. `UrlPolicy.fetch` allows only
+be a port, outside 0 to 65,535, gives null. `UrlPolicy.fetch` allows only
 default ports, so `withPorts([8443])` adds 8443; `UrlPolicy.any` allows
 any port.
 
-      public withPorts(ports: List<Int>): UrlPolicy throws Bubble {
+      public withPorts(ports: List<Int>): UrlPolicy? {
         let checked = new ListBuilder<Int>();
         for (var k = 0; k < ports.length; k += 1) {
           let port = ports[k];
           if (port < 0 || port > 65535) {
-            bubble();
+            return null;
           }
           checked.add(port);
         }
@@ -281,7 +281,7 @@ in this order: the input's length, parsing, strict mode,
 `hrefWithCredentials()`'s length, the scheme, credentials, IP hosts,
 special hosts, the host allowlist, the port, the same origin, and path
 only. It says which rule failed
-first, or gives the URL. It never bubbles. It's `PolicyCheck.check`,
+first, or gives the URL. It never gives null. It's `PolicyCheck.check`,
 which checks inside `PolicyCheck`, since only `PolicyCheck` makes one.
 
       public check(input: String): PolicyCheck { PolicyCheck.check(this, input) }
@@ -334,23 +334,23 @@ in `admin:hunter2@example.com`, which has no `//`, the scheme is
       found
     }
 
-An allowlist's entries, parsed, without a trailing dot, or a bubble for
-the first that isn't a host: one `parseHost` refuses, one with a `*`
+An allowlist's entries, parsed, without a trailing dot, or null if
+any that isn't a host: one `parseHost` refuses, one with a `*`
 (which hosts can't have in practice, though the standard lets a domain
 have one), one that's empty, or only dots, or, for `domains`, one that
 isn't a domain.
 
-    let allowedHosts(entries: List<String>, domains: Boolean): List<String> throws Bubble {
+    let allowedHosts(entries: List<String>, domains: Boolean): List<String>? {
       let parsed = new ListBuilder<String>();
       for (var k = 0; k < entries.length; k += 1) {
         let entry = entries[k];
-        let host = parseHost(entry);
+        let host = parseHost(entry) ?? return null;
         let name = withoutTrailingDot(host.serialized);
         if (
           entry.split("*").length > 1 || name == "" || withoutTrailingDot(name) != name ||
             (domains && host.kind != HostKind.domain)
         ) {
-          bubble();
+          return null;
         }
         parsed.add(name);
       }
@@ -452,7 +452,7 @@ The same as `policy.check(input)`.
           let b = policy.base;
           // The base's full form, as resolve uses it, credentials and all.
           let baseText: String? = if (b == null) { null } else { b.hrefWithCredentials() };
-          let found: UrlCheck? = checkUrl(input, baseText) orelse null;
+          let found: UrlCheck? = checkUrl(input, baseText);
           let url: Url? = if (found == null) { null } else { found.url };
           let errors: List<ValidationError> = if (found == null) { [] } else { found.strictErrors };
           if (url == null) {
@@ -677,11 +677,11 @@ and eight for IPv6, with its prefix length, or a name, with none.
         } else {
           let address = parts[0];
           let pieces = if (address.split(":").length > 1) {
-            parseIpv6(address, null, 0) orelse panic()
+            parseIpv6(address, null, 0) ?? panic()
           } else {
-            ipv4Pieces(parseIpv4(address, null, 0) orelse panic())
+            ipv4Pieces(parseIpv4(address, null, 0) ?? panic())
           };
-          out.add(new SpecialHost(text, table[k + 1], pieces, parts[1].toInt32() orelse panic()));
+          out.add(new SpecialHost(text, table[k + 1], pieces, parts[1].toInt32() ?? panic()));
         }
       }
       out.toList()
@@ -713,9 +713,9 @@ says; an empty host is the local machine, as in `file:///etc/passwd`.
         reason
       } else {
         let pieces = if (kind == HostKind.ipv4) {
-          ipv4Pieces(parseIpv4(host, null, 0) orelse panic())
+          ipv4Pieces(parseIpv4(host, null, 0) ?? panic())
         } else {
-          parseIpv6(host.slice(host.next(String.begin), host.prev(host.end)), null, 0) orelse panic()
+          parseIpv6(host.slice(host.next(String.begin), host.prev(host.end)), null, 0) ?? panic()
         };
         var reason: String? = null;
         for (var k = 0; reason == null && k < specialHosts.length; k += 1) {
@@ -776,14 +776,14 @@ Whether `address` starts with the first `bits` bits of `block`, both in
         "mailto:a<b", "",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let check = checkUrl(cases[k]) orelse panic();
+        let check = checkUrl(cases[k]) ?? panic();
         let errors = check.strictErrors.join(", ") { e => e.toString() };
         assert(check.url != null && errors == cases[k + 1]) { "${cases[k]}: ${errors}" };
         assert((check.strictUrl != null) == (errors == "")) { "${cases[k]}: strictUrl" };
       }
       // Strict errors are all of errors but code points that are kept or
       // escaped, and Hrefine's own two.
-      let check = checkUrl(" https://example.com/a b") orelse panic();
+      let check = checkUrl(" https://example.com/a b") ?? panic();
       assert(check.errors.length == 2 && check.strictErrors.length == 1);
     }
 
@@ -973,7 +973,7 @@ info can't pass, but other spellings of an allowed host do.
           assert(got == want || got.split(":")[0] == want) { "${cases[k]}: ${got}, not ${want}" };
         }
       }
-      let exact = UrlPolicy.any.withHosts(["Good.Example", "bücher.example", "10.0.0.1", "[::1]"]) orelse panic();
+      let exact = UrlPolicy.any.withHosts(["Good.Example", "bücher.example", "10.0.0.1", "[::1]"]) ?? panic();
       expectPolicy(exact, [
         "https://good.example/", "passed https://good.example/",
         "https://GOOD.example./", "passed https://good.example./",
@@ -1001,7 +1001,7 @@ info can't pass, but other spellings of an allowed host do.
         "file:///etc/passwd", "host",
         "foo://good.example/", "passed foo://good.example/",
       ]);
-      let under = UrlPolicy.any.withSubdomainsOf(["good.example"]) orelse panic();
+      let under = UrlPolicy.any.withSubdomainsOf(["good.example"]) ?? panic();
       expectPolicy(under, [
         "https://good.example/", "passed https://good.example/",
         "https://www.good.example/", "passed https://www.good.example/",
@@ -1013,11 +1013,11 @@ info can't pass, but other spellings of an allowed host do.
         "http://1.10.0.0.1/", "parse",
         "http://x.10.0.0.1/", "parse",
       ]);
-      expectPolicy(UrlPolicy.any.withSubdomainsOf([]) orelse panic(), ["https://good.example/", "host"]);
-      expectPolicy(UrlPolicy.any.withHosts([]) orelse panic(), ["https://good.example/", "host"]);
+      expectPolicy(UrlPolicy.any.withSubdomainsOf([]) ?? panic(), ["https://good.example/", "host"]);
+      expectPolicy(UrlPolicy.any.withHosts([]) ?? panic(), ["https://good.example/", "host"]);
       // Both: either may allow a host.
-      let both = (UrlPolicy.any.withHosts(["10.0.0.1", "api.other.example"]) orelse panic())
-        .withSubdomainsOf(["good.example"]) orelse panic();
+      let both = (UrlPolicy.any.withHosts(["10.0.0.1", "api.other.example"]) ?? panic())
+        .withSubdomainsOf(["good.example"]) ?? panic();
       expectPolicy(both, [
         "http://10.0.0.1/", "passed http://10.0.0.1/",
         "https://api.other.example/", "passed https://api.other.example/",
@@ -1027,54 +1027,54 @@ info can't pass, but other spellings of an allowed host do.
         "https://evil.example/", "host",
       ]);
       // Each call replaces the list an earlier one set.
-      let replaced = (UrlPolicy.any.withHosts(["a.example"]) orelse panic()).withHosts(["b.example"]) orelse panic();
+      let replaced = (UrlPolicy.any.withHosts(["a.example"]) ?? panic()).withHosts(["b.example"]) ?? panic();
       expectPolicy(replaced, [
         "https://a.example/", "host",
         "https://b.example/", "passed https://b.example/",
       ]);
-      let replacedDomains = (UrlPolicy.any.withSubdomainsOf(["a.example"]) orelse panic())
-        .withSubdomainsOf(["b.example"]) orelse panic();
+      let replacedDomains = (UrlPolicy.any.withSubdomainsOf(["a.example"]) ?? panic())
+        .withSubdomainsOf(["b.example"]) ?? panic();
       expectPolicy(replacedDomains, [
         "https://www.a.example/", "host",
         "https://www.b.example/", "passed https://www.b.example/",
       ]);
     }
 
-An entry that isn't a host bubbles, so a mistake in configuration fails
+An entry that isn't a host gives null, so a mistake in configuration shows
 where the policy is built, as does a port that can't be one.
 
-    test("Policies: bad allowlist entries bubble") {
+    test("Policies: bad allowlist entries give null") {
       let bad = [
         "example.com:443", "https://example.com/", "example.com/", "*.example.com", "a.*.example",
         "", ".", "example.com..", "::1", "bad host", "user@example.com", "exa mple.com",
         "[::1", "example.com#x", "example.com?x",
       ];
       for (let entry of bad) {
-        let alone: UrlPolicy? = UrlPolicy.any.withHosts([entry]) orelse null;
+        let alone: UrlPolicy? = UrlPolicy.any.withHosts([entry]);
         assert(alone == null) { "withHosts takes ${entry}" };
-        let after: UrlPolicy? = UrlPolicy.any.withHosts(["good.example", entry]) orelse null;
+        let after: UrlPolicy? = UrlPolicy.any.withHosts(["good.example", entry]);
         assert(after == null) { "withHosts takes ${entry} after a good entry" };
-        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]) orelse null;
+        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]);
         assert(under == null) { "withSubdomainsOf takes ${entry}" };
       }
       // Addresses are hosts, but nothing is under them.
       for (let entry of ["10.0.0.1", "0x7f.1", "[::1]"]) {
-        let exact: UrlPolicy? = UrlPolicy.any.withHosts([entry]) orelse null;
+        let exact: UrlPolicy? = UrlPolicy.any.withHosts([entry]);
         assert(exact != null) { "withHosts refuses ${entry}" };
-        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]) orelse null;
+        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]);
         assert(under == null) { "withSubdomainsOf takes ${entry}" };
       }
       // Other spellings of a host are fine.
       for (let entry of ["Example.COM", "example.com.", "bücher.example", "%65xample.com", "ｅxample.com"]) {
-        let exact: UrlPolicy? = UrlPolicy.any.withHosts([entry]) orelse null;
-        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]) orelse null;
+        let exact: UrlPolicy? = UrlPolicy.any.withHosts([entry]);
+        let under: UrlPolicy? = UrlPolicy.any.withSubdomainsOf([entry]);
         assert(exact != null && under != null) { "refuses ${entry}" };
       }
       for (let port of [-1, 65536, 100000]) {
-        let refused: UrlPolicy? = UrlPolicy.any.withPorts([443, port]) orelse null;
+        let refused: UrlPolicy? = UrlPolicy.any.withPorts([443, port]);
         assert(refused == null) { "withPorts takes ${port.toString()}" };
       }
-      let edges: UrlPolicy? = UrlPolicy.any.withPorts([0, 65535]) orelse null;
+      let edges: UrlPolicy? = UrlPolicy.any.withPorts([0, 65535]);
       assert(edges != null) { "withPorts refuses 0 or 65535" };
     }
 
@@ -1103,7 +1103,7 @@ allowed.
         "https://example.com:80/", "port: 80",
         "https://user@example.com:6379/", "strict",
       ]);
-      let more = UrlPolicy.fetch.withPorts([8443, 9443]) orelse panic();
+      let more = UrlPolicy.fetch.withPorts([8443, 9443]) ?? panic();
       expectPolicy(more, [
         "https://example.com/", "passed https://example.com/",
         "https://example.com:443/", "passed https://example.com/",
@@ -1111,7 +1111,7 @@ allowed.
         "https://example.com:9443/", "passed https://example.com:9443/",
         "https://example.com:6379/", "port: 6379",
       ]);
-      let replaced = more.withPorts([9443]) orelse panic();
+      let replaced = more.withPorts([9443]) ?? panic();
       expectPolicy(replaced, [
         "https://example.com:8443/", "port: 8443",
         "https://example.com:9443/", "passed https://example.com:9443/",
@@ -1120,7 +1120,7 @@ allowed.
         "http://example.com:6379/", "passed http://example.com:6379/",
         "foo://example.com:1/", "passed foo://example.com:1/",
       ]);
-      let defaults = UrlPolicy.any.withPorts([]) orelse panic();
+      let defaults = UrlPolicy.any.withPorts([]) ?? panic();
       expectPolicy(defaults, [
         "http://example.com:80/", "passed http://example.com/",
         "ws://example.com:80/", "passed ws://example.com/",
@@ -1149,7 +1149,7 @@ Redirect targets, against a site: same origin, or a path only.
           assert(got == want || got.split(":")[0] == want) { "${cases[k]}: ${got}, not ${want}" };
         }
       }
-      let site = parseUrl("https://good.example/app/") orelse panic();
+      let site = parseUrl("https://good.example/app/") ?? panic();
       let sameOrigin = UrlPolicy.any.withBase(site).withSameOrigin(site);
       expectPolicy(sameOrigin, [
         "/account", "passed https://good.example/account",
@@ -1196,7 +1196,7 @@ Redirect targets, against a site: same origin, or a path only.
       ]);
       // A base's credentials carry over to relative input, strict or not,
       // as the standard says; href still leaves them out.
-      let signedIn = parseUrl("https://user:pw@good.example/app/") orelse panic();
+      let signedIn = parseUrl("https://user:pw@good.example/app/") ?? panic();
       for (let p of [UrlPolicy.any.withBase(signedIn), UrlPolicy.any.withBase(signedIn).withStrict(true)]) {
         let url = p.check("/account").url;
         let full = if (url == null) { "refused" } else { url.hrefWithCredentials() };
@@ -1225,8 +1225,8 @@ and the rule it fails, or the `href` it passes with.
           assert(got == want || got.split(":")[0] == want) { "${cases[k]}: ${got}, not ${want}" };
         }
       }
-      let site = parseUrl("https://good.example/") orelse panic();
-      let policy = UrlPolicy.fetch.withSubdomainsOf(["good.example"]) orelse panic();
+      let site = parseUrl("https://good.example/") ?? panic();
+      let policy = UrlPolicy.fetch.withSubdomainsOf(["good.example"]) ?? panic();
       let relative = policy.withBase(site);
       let cases = [
         "https://example.com\\@evil.example/", "strict",
@@ -1374,11 +1374,11 @@ URL to pass. Here both ways agree, the rules read back as set, and a
 URL only passes the rules it meets.
 
     test("Policies: a check comes only from checking") {
-      let base = parseUrl("https://good.example/app/") orelse panic();
+      let base = parseUrl("https://good.example/app/") ?? panic();
       let policy = (
         UrlPolicy.fetch.withMaxLength(100).withBase(base).withSchemes(["HTTPS:", "http"])
-          .withSubdomainsOf(["Good.Example."]) orelse panic()
-      ).withPorts([8443]) orelse panic();
+          .withSubdomainsOf(["Good.Example."]) ?? panic()
+      ).withPorts([8443]) ?? panic();
       let policyBase = policy.base;
       assert(policy.strict && policy.maxLength == 100 && policyBase != null && policyBase.href == base.href);
       let schemes = policy.schemes;

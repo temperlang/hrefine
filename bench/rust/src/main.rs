@@ -18,15 +18,15 @@ fn read_lines(folder: &str, name: &str) -> Vec<String> {
 
 fn parse(pair: &(String, Option<String>)) -> String {
     match hrefine::parse_url(pair.0.as_str(), pair.1.as_deref()) {
-        Ok(url) => url.href_with_credentials().to_string(),
-        Err(_) => "fail".to_string(),
+        Some(url) => url.href_with_credentials().to_string(),
+        None => "fail".to_string(),
     }
 }
 
 fn to_ascii(domain: &String) -> String {
     match hrefine::domain_to_ascii(domain.as_str()) {
-        Ok(ascii) => ascii.to_string(),
-        Err(_) => "fail".to_string(),
+        Some(ascii) => ascii.to_string(),
+        None => "fail".to_string(),
     }
 }
 
@@ -65,7 +65,7 @@ fn main() {
     }
     let t0 = Instant::now();
     // Loads the library's tables now, to time it.
-    hrefine::init(None).unwrap();
+    hrefine::init(None).run_all_blocking();
     let load = t0.elapsed().as_secs_f64();
     let urls: Vec<(String, Option<String>)> = read_lines(folder, "urls.txt")
         .into_iter()

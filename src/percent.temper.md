@@ -169,7 +169,7 @@ Code points from strings are always Unicode scalar values, so appending
 one can't fail.
 
     let appendCode(out: StringBuilder, c: Int): Void {
-      out.appendCodePoint(c) orelse panic();
+      out.appendCodePoint(c);
     }
 
 ## Decoding

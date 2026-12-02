@@ -8,7 +8,7 @@ code point as a variable-length number in base 36, giving where it goes
 and what it is, as a delta from the one before.
 
 These work on lists of code points, as [IDNA](idna.temper.md) does, and
-bubble where RFC 3492 fails: on a bad digit, a truncated number, a
+give null where RFC 3492 fails: on a bad digit, a truncated number, a
 number past `Int`'s range, or a result that isn't a Unicode scalar
 value.
 
@@ -27,7 +27,7 @@ Decodes `input` from `start` on (just past the `xn--`), which must be
 ASCII. Everything before the last hyphen is the ASCII code points, as
 they are, and the rest says where to insert the others.
 
-    let punycodeDecode(input: List<Int>, start: Int): List<Int> throws Bubble {
+    let punycodeDecode(input: List<Int>, start: Int): List<Int>? {
       var delimiter = -1;
       for (var k = start; k < input.length; k += 1) {
         if (input[k] == char'-') {
@@ -48,12 +48,12 @@ they are, and the rest says where to insert the others.
         var k = punycodeBase;
         while (true) {
           if (at >= input.length) {
-            bubble();
+            return null;
           }
           let digit = punycodeDigitValue(input[at]);
           at += 1;
           if (digit < 0 || digit > (maxInt - i) / w) {
-            bubble();
+            return null;
           }
           i += digit * w;
           let t = punycodeThreshold(k, bias);
@@ -61,7 +61,7 @@ they are, and the rest says where to insert the others.
             break;
           }
           if (w > maxInt / (punycodeBase - t)) {
-            bubble();
+            return null;
           }
           w *= punycodeBase - t;
           k += punycodeBase;
@@ -69,12 +69,12 @@ they are, and the rest says where to insert the others.
         let count = output.length + 1;
         bias = punycodeAdapt(i - oldI, count, oldI == 0);
         if (i / count > maxInt - n) {
-          bubble();
+          return null;
         }
         n += i / count;
         i = i % count;
         if (n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF)) {
-          bubble();
+          return null;
         }
         output.splice(i, 0, [n]);
         i += 1;
@@ -113,7 +113,7 @@ the digit is below it.
 Bias adaptation, after each code point, so the next number's digits
 fit the size of the deltas so far.
 
-    let punycodeAdapt(delta: Int, count: Int, first: Boolean): Int throws Bubble {
+    let punycodeAdapt(delta: Int, count: Int, first: Boolean): Int {
       var d = if (first) { delta / punycodeDamp } else { delta / 2 };
       d += d / count;
       var k = 0;
@@ -126,9 +126,10 @@ fit the size of the deltas so far.
 
 ## Encoding
 
-Encodes `input` onto `out`, in lowercase.
+Encodes `input` onto `out`, in lowercase, or gives false where a number
+overflows.
 
-    let punycodeEncode(input: List<Int>, out: StringBuilder): Void throws Bubble {
+    let punycodeEncode(input: List<Int>, out: StringBuilder): Boolean {
       var basic = 0;
       for (var k = 0; k < input.length; k += 1) {
         if (input[k] < 0x80) {
@@ -154,7 +155,7 @@ The smallest code point not yet handled.
           }
         }
         if (m - n > (maxInt - delta) / (handled + 1)) {
-          bubble();
+          return false;
         }
         delta += (m - n) * (handled + 1);
         n = m;
@@ -162,7 +163,7 @@ The smallest code point not yet handled.
           let c = input[k];
           if (c < n) {
             if (delta == maxInt) {
-              bubble();
+              return false;
             }
             delta += 1;
           }
@@ -187,6 +188,7 @@ The smallest code point not yet handled.
         delta += 1;
         n += 1;
       }
+      true
     }
 
     let punycodeDigit(d: Int): Int {
@@ -204,14 +206,14 @@ RFC 3492's own samples, among others.
           codes.add(unicode[i]);
         }
         let out = new StringBuilder();
-        punycodeEncode(codes.toList(), out) orelse panic();
+        assert(punycodeEncode(codes.toList(), out));
         assert(out.toString() == encoded) { "${unicode} encodes as ${out.toString()}" };
         let ascii = new ListBuilder<Int>();
         for (var i = String.begin; encoded.hasIndex(i); i = encoded.next(i)) {
           ascii.add(encoded[i]);
         }
-        let decoded = punycodeDecode(ascii.toList(), 0) orelse panic();
-        let back = String.fromCodePoints(decoded) orelse panic();
+        let decoded = punycodeDecode(ascii.toList(), 0) ?? panic();
+        let back = String.fromCodePoints(decoded);
         assert(back == unicode) { "${encoded} decodes as ${back}" };
       }
       roundTrip("bücher", "bcher-kva");
@@ -228,12 +230,12 @@ RFC 3492's own samples, among others.
         }
         out.toList()
       }
-      let valid: List<Int>? = punycodeDecode(codes("a"), 0) orelse null;
+      let valid: List<Int>? = punycodeDecode(codes("a"), 0);
       assert(valid != null);  // U+0080: not valid in a domain, but valid Punycode.
-      let truncated: List<Int>? = punycodeDecode(codes("z"), 0) orelse null;
+      let truncated: List<Int>? = punycodeDecode(codes("z"), 0);
       assert(truncated == null);
-      let notDigit: List<Int>? = punycodeDecode(codes("a!"), 0) orelse null;
+      let notDigit: List<Int>? = punycodeDecode(codes("a!"), 0);
       assert(notDigit == null);
-      let tooBig: List<Int>? = punycodeDecode(codes("zzzzzzzzzzzzzz"), 0) orelse null;
+      let tooBig: List<Int>? = punycodeDecode(codes("zzzzzzzzzzzzzz"), 0);
       assert(tooBig == null);
     }

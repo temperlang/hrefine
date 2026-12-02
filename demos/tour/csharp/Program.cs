@@ -78,22 +78,11 @@ foreach (var input in new[] {
     var errors = string.Join(", ", check.Errors.Select(error => error.ToString()));  // snippet: errors
     Console.WriteLine($"{input}: {check.Url?.Href ?? "not a URL"} ({errors})");  // snippet: errors
 }
-// Url.Parse gives null where ParseUrl throws, and Url.CanParse says only
-// whether it would parse, as in JavaScript.
-Console.WriteLine($"nullable parse: {(Url.Parse("setup.html") is null ? "nothing" : "a URL")}");
+// ParseUrl and Url.Parse give null where Uri throws UriFormatException
+// (as Uri.TryCreate gives false), so CheckUrl says why, and Url.CanParse
+// says only whether it would parse.
+Console.WriteLine($"nullable parse: {(ParseUrl("setup.html") is null ? "nothing" : "a URL")}");
 Console.WriteLine($"can parse: {(Url.CanParse("setup.html") ? "true" : "false")}");
-// ParseUrl throws a plain System.Exception, so catching it catches
-// everything else too, and CheckUrl says why. (Uri throws
-// UriFormatException, and has TryCreate.)
-try
-{
-    ParseUrl("setup.html");
-    Console.WriteLine("throwing parse: parsed");
-}
-catch (Exception)
-{
-    Console.WriteLine("throwing parse: throws");
-}
 
 Section("4. International domain names");
 
@@ -103,14 +92,8 @@ Console.WriteLine($"hostname: {idn.Hostname}");
 Console.WriteLine($"href: {idn.Href}");
 foreach (var domain in new[] { "Bücher.Example", "faß.de", "☕.example", "xn--tešla" })
 {
-    try
-    {
-        Console.WriteLine($"to ASCII: {domain} -> {DomainToAscii(domain)}");
-    }
-    catch (Exception)
-    {
-        Console.WriteLine($"to ASCII: {domain} fails");
-    }
+    var ascii = DomainToAscii(domain);
+    Console.WriteLine(ascii is null ? $"to ASCII: {domain} fails" : $"to ASCII: {domain} -> {ascii}");
 }
 // And back to Unicode, for showing; it never fails. Decide on the ASCII
 // form: the second is a Cyrillic а, not apple.com.
@@ -189,15 +172,8 @@ foreach (var input in new[] {
 // for: it passes all three.
 foreach (var input in new[] { "example.com", "0x7f.1", "exa mple.com" })
 {
-    try
-    {
-        var host = ParseHost(input);
-        Console.WriteLine($"host {input}: {host.Kind.ToString()} {host.Serialized}");
-    }
-    catch (Exception)
-    {
-        Console.WriteLine($"host {input}: not a host");
-    }
+    var host = ParseHost(input);
+    Console.WriteLine(host is null ? $"host {input}: not a host" : $"host {input}: {host.Kind.ToString()} {host.Serialized}");
 }
 
 // A server redirecting to a `next` parameter: resolve it against your own
@@ -299,18 +275,13 @@ foreach (var input in inputs)  // snippet: policy
     }  // snippet: policy
 }  // snippet: policy
 // WithPorts allows ports beyond the default, and WithHosts takes exact
-// hosts. A bad entry, such as a host with a port, throws, rather than
+// hosts. A bad entry, such as a host with a port, gives null, rather than
 // matching nothing.
 var more = policy.WithPorts(new[] { 8443 }).Check("https://example.com:8443/");
 Console.WriteLine($"with port 8443: {(more.Url is Url passed ? passed.Href : "refuse, " + more.ToString())}");
-try
+if (UrlPolicy.Fetch.WithHosts(new[] { "example.com:443" }) is null)
 {
-    UrlPolicy.Fetch.WithHosts(new[] { "example.com:443" });
-    Console.WriteLine("allowlist example.com:443: taken");
-}
-catch (Exception)
-{
-    Console.WriteLine("allowlist example.com:443: throws");
+    Console.WriteLine("allowlist example.com:443: refused");
 }
 
 // Strict mode refuses what the standard accepts but notes as an error, as

@@ -30,11 +30,11 @@ source.pathSpan.asWritten;      // "/a\tb"
 ## The API
 
 Parses `input`, against `base` if given, as `parseUrl` does, and keeps
-where each part was written. It bubbles where `parseUrl` does. It's
+where each part was written. It gives null where `parseUrl` does. It's
 `Url.parseSource`, which parses inside `Url`, since only `Url` makes
 one.
 
-    export let parseUrlSource(input: String, base: String? = null): UrlSource throws Bubble {
+    export let parseUrlSource(input: String, base: String? = null): UrlSource? {
       Url.parseSource(input, base)
     }
 
@@ -215,7 +215,7 @@ parts, which spans keep.
         "0+5[https] - - 8+14[Bücher.example] - 22+2[/ü] - -",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let got = spansOf(parseUrlSource(cases[k]) orelse panic());
+        let got = spansOf(parseUrlSource(cases[k]) ?? panic());
         assert(got == cases[k + 1]) { "${cases[k]}: ${got}" };
       }
     }
@@ -233,15 +233,15 @@ Against a base, parts the input didn't write have no span.
         "\t../c ", "- - - - - 1+4[../c] - -",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let source = parseUrlSource(cases[k], base) orelse panic();
+        let source = parseUrlSource(cases[k], base) ?? panic();
         assert(spansOf(source) == cases[k + 1]) { "${cases[k]}: ${spansOf(source)}" };
       }
-      let relative = parseUrlSource("../c", base) orelse panic();
+      let relative = parseUrlSource("../c", base) ?? panic();
       assert(relative.url.hrefWithCredentials() == "https://user@example.com/c");
       assert(relative.url.href == "https://example.com/c");
       assert(relative.asWritten() == "../c");
-      let rejected: UrlSource? = parseUrlSource("https://exa mple.com") orelse null;
-      assert(rejected == null) { "a URL that fails to parse bubbles" };
+      let rejected: UrlSource? = parseUrlSource("https://exa mple.com");
+      assert(rejected == null) { "a URL that fails to parse gives null" };
     }
 
 Validation errors cover what they're about: one code point, a whole
@@ -258,7 +258,7 @@ host or port, or the stripped ends, counted in the input as given.
         "https:", "special-scheme-missing-following-solidus 6+0, host-missing 6+0",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let check = checkUrl(cases[k]) orelse panic();
+        let check = checkUrl(cases[k]) ?? panic();
         let got = check.errors.join(", ") { e =>
           "${e.name} ${e.position.toString()}+${e.length.toString()}"
         };
@@ -273,7 +273,7 @@ of its own; they hold what they're given.
     test("plain records") {
       let error = new ValidationError("invalid-credentials", 12, 1);
       assert(error.toString() == "invalid-credentials at 12" && error.length == 1);
-      let url = parseUrl("https://user@example.com/") orelse panic();
+      let url = parseUrl("https://user@example.com/") ?? panic();
       let check = new UrlCheck(url, [error], [error]);
       let checked = check.url;
       assert(checked != null && checked.href == url.href && check.errors.length == 1);

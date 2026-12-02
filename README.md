@@ -28,11 +28,11 @@ what's next.
 ## Examples
 
 In Temper, and the same API in each supported language (to refine
-before 1.0). The names are JavaScript's, so `parseUrl` throws (bubbles)
-as `new URL()` does, and `Url.parse` gives null:
+before 1.0). The names are JavaScript's, but `parseUrl` gives null where
+`new URL()` throws, as `Url.parse` does:
 
 ```temper
-let url = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") orelse panic();
+let url = parseUrl("https://user@EXAMPLE.com:443/a/../b?q=1#top") ?? panic();
 url.href;     // "https://example.com/b?q=1#top", to hand on: no credentials
 url.toString(); // "https://***@example.com/b?q=1#top", for logs
 url.hrefWithCredentials(); // "https://user@example.com/b?q=1#top", only to send them
@@ -40,28 +40,28 @@ url.hostname; // "example.com" (lowercased; the default port is dropped)
 url.pathname; // "/b"
 
 // Relative to a base, given as a string, or parsed once and reused.
-(parseUrl("../c", "https://example.com/a/b") orelse panic()).href; // "https://example.com/c"
-let base = parseUrl("https://example.com/a/b") orelse panic();
-(base.resolve("../c") orelse panic()).href; // "https://example.com/c"
+(parseUrl("../c", "https://example.com/a/b") ?? panic()).href; // "https://example.com/c"
+let base = parseUrl("https://example.com/a/b") ?? panic();
+(base.resolve("../c") ?? panic()).href; // "https://example.com/c"
 
-// Inputs that aren't URLs bubble, or give null, or say why.
+// Inputs that aren't URLs give null, or say why.
 Url.parse("https://exa mple.com");     // null
 Url.canParse("https://exa mple.com");  // false
-(checkUrl("https://exa mple.com") orelse panic()).errors; // [domain-invalid-code-point at 8]
+(checkUrl("https://exa mple.com") ?? panic()).errors; // [domain-invalid-code-point at 8]
 
 // Typed parts, beside the standard's strings.
 url.scheme;     // "https"
 url.portNumber; // null (443 is the default)
 url.hostKind;   // HostKind.domain
-(parseUrl("http://0x7f.1/") orelse panic()).hostKind; // HostKind.ipv4, 127.0.0.1
+(parseUrl("http://0x7f.1/") ?? panic()).hostKind; // HostKind.ipv4, 127.0.0.1
 url.sameOrigin(base); // true
 
 // International domain names, as browsers read them.
-(parseUrl("https://Bücher.example") orelse panic()).hostname; // "xn--bcher-kva.example"
+(parseUrl("https://Bücher.example") ?? panic()).hostname; // "xn--bcher-kva.example"
 domainToUnicode("xn--bcher-kva.example"); // "bücher.example"
 
 // The strict RFC 3986 form, for parsers such as Java's URI.
-(parseUrl("https://example.com/a|b?q={x}") orelse panic()).strictHref; // "https://example.com/a%7Cb?q=%7Bx%7D"
+(parseUrl("https://example.com/a|b?q={x}") ?? panic()).strictHref; // "https://example.com/a%7Cb?q=%7Bx%7D"
 
 // Setters give a new URL; url itself never changes.
 let moved = url.withHost("example.org:8443").withPathname("/c d").withHash("");
@@ -77,12 +77,12 @@ moved.withSearchParams(params).search; // "?q=2&lang=en+US"
 UrlSearchParams.fromEntries([new Pair("q", "a b")]).toString(); // "q=a+b"
 
 // Strict mode: no validation errors, as cautious parsers take URLs.
-(checkUrl("http://0x7f.1/") orelse panic()).strictUrl; // null: IPv4-non-decimal-part, IPv4-non-canonical
+(checkUrl("http://0x7f.1/") ?? panic()).strictUrl; // null: IPv4-non-decimal-part, IPv4-non-canonical
 
 // Policies: built once, a rule at a time, then checked against many URLs.
 // UrlPolicy.fetch is https only, strict, with no credentials, special hosts,
-// or ports but the default. A bad allowlist entry bubbles.
-let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) orelse panic();
+// or ports but the default. A bad allowlist entry gives null.
+let policy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) ?? panic();
 policy.check("https://api.example.com/").url;  // the URL
 policy.check("https://127.0.0.1/").toString(); // "specialHost: 127.0.0.1 is loopback (RFC 1122), in 127.0.0.0/8"
 url.withoutCredentials(); // a Url without the username and password
@@ -90,12 +90,12 @@ url.withoutCredentials(); // a Url without the username and password
 // For people, never for decisions: Unicode hosts where browsers show them,
 // and no credentials.
 let shown = UrlDisplay.addressBar;
-shown.format(parseUrl("https://user@xn--bcher-kva.example/") orelse panic()); // "https://bücher.example"
+shown.format(parseUrl("https://user@xn--bcher-kva.example/") ?? panic()); // "https://bücher.example"
 domainToDisplay("xn--pple-43d.com"); // "xn--pple-43d.com", since it's Cyrillic а and Latin pple
 url.sameDocument(url.withHash("other")); // true: the same but for the fragment
 
 // Where each part was written, for editors and linters.
-let source = parseUrlSource(" https://EXAMPLE.com/a\tb") orelse panic();
+let source = parseUrlSource(" https://EXAMPLE.com/a\tb") ?? panic();
 source.hostSpan.asWritten; // "EXAMPLE.com", at 9, 11 long; source.url is for decisions
 ```
 
@@ -105,14 +105,14 @@ identical output.
 ## API
 
 - `parseUrl(input, base?)`: the standard's URL parser, as `new URL()`
-  in JavaScript: a `Url`, or it bubbles (throws) where the standard
-  fails. `Url.parse(input, base?)` gives null instead, and
+  in JavaScript: a `Url`, or null where the standard fails (where
+  JavaScript throws). `Url.parse(input, base?)` is the same, and
   `Url.canParse(input, base?)` only says whether it would parse.
 - `checkUrl(input, base?)`: a `UrlCheck`, with the `url` (or null) and
   the standard's validation errors, each with its `name` (such as
   `invalid-URL-unit` or `host-invalid-code-point`) and `position`, in
   code points. Where parsing fails, the last error says why, but a
-  `base` that isn't a URL bubbles, as in `parseUrl`. Most
+  `base` that isn't a URL gives null, as in `parseUrl`. Most
   errors don't stop a URL from parsing, as browsers accept it. Parsing
   notes errors only when asked, so `parseUrl` is no slower for them.
   For strict mode, `strictErrors` are the ones it counts, and
@@ -135,8 +135,8 @@ identical output.
   `port` is empty), and `hostKind` (`HostKind.domain`, `ipv4`, `ipv6`,
   `opaque`, or `empty`, or null without a host). And:
   - `url.resolve(ref)`: `ref` resolved against `url`, without parsing
-    `url` again; it bubbles where that fails, and `url.tryResolve(ref)`
-    gives null instead.
+    `url` again, or null where that fails, as `url.tryResolve(ref)`
+    gives.
   - `url.sameOrigin(other)`: whether the two have the same origin;
     opaque origins (as for `data:` URLs) never do. And
     `url.sameDocument(other)`: whether they're the same but for the
@@ -178,7 +178,7 @@ identical output.
     credentials in the string it's given); and `withPortNumber`, beside
     `portNumber`, taking a number or null. As there, a value that can't be
     set leaves the URL as it was (or as far as the standard got: a host
-    with a bad port sets only the host), and only `withHref` bubbles.
+    with a bad port sets only the host), and only `withHref` can give null.
   - `url.searchParams`: the query as a new `UrlSearchParams` each time,
     and `url.withSearchParams(params)`: a `Url` with them as its query
     (none, if they're empty).
@@ -212,15 +212,15 @@ identical output.
   (ports allowed beside the scheme's default), `withSameOrigin(url)`,
   and `withPathOnly(true)` (only a path, query, or fragment on the base,
   for redirect targets). `UrlPolicy.fetch` allows only default ports.
-  `withHosts`, `withSubdomainsOf`, and `withPorts` bubble on an entry
+  `withHosts`, `withSubdomainsOf`, and `withPorts` give null for an entry
   that isn't a host or port (such as `example.com:443`,
   `https://example.com/`, `*.example.com`, or an empty one, or, for
-  `withSubdomainsOf`, an address), so mistakes fail where the policy is
+  `withSubdomainsOf`, an address), so mistakes show where the policy is
   built.
   `policy.check(input)` gives a `PolicyCheck`, with the `url` if it
   passed, or the first `rule` it failed (a `PolicyRule`, such as
   `PolicyRule.specialHost`) and a `reason`, which may name a host but
-  never credentials, so it's safe to log; it never bubbles. Only a
+  never credentials, so it's safe to log; it never gives null. Only a
   check makes a `PolicyCheck`, and a policy's rules read back as
   properties named for them, such as `policy.schemes`. See
   [policy](src/policy.temper.md) for each rule and the table of special
@@ -254,14 +254,14 @@ identical output.
   credential spans are methods, as `hrefWithCredentials()` is, so
   serializers leave them out.
 - `parseHost(input)`: checks a host, as in `https://input/`, giving a
-  `Host` with its `kind` and `serialized` form, or bubbles.
+  `Host` with its `kind` and `serialized` form, or null.
 - `domainToAscii(domain)` and `domainToUnicode(domain)`: the standard's
   domain to ASCII and to Unicode (IDNA), as in Node's `url` module, for
   converting and showing names. They aren't checks: domain to ASCII
   passes `exa mple.com`, `0x7f.1`, and `[::1]` as they are, as the
   standard says. Use `parseHost` to check a host. Where the standard's
   algorithm fails, as for a lone zero-width joiner, `domainToAscii`
-  bubbles, where Node's gives `""`.
+  gives null, where Node's gives `""`.
 
 `Url` is immutable, unlike JavaScript's `URL`, so a URL that passed a
 check can't change after, and threads can share it (but see Lua and C++
@@ -338,13 +338,13 @@ no private or loopback addresses however they're written (`127.1`,
 `[::ffff:127.0.0.1]`, `localhost.`), and no ports but the default
 (`:6379`). `UrlPolicy.fetch` has those, with `https` only and strict
 mode. Add your allowlist: `withHosts` for exact hosts, and
-`withSubdomainsOf` for domains and the names under them. Each bubbles
-on an entry that isn't a host, such as `example.com:443` or
+`withSubdomainsOf` for domains and the names under them. Each gives null
+for an entry that isn't a host, such as `example.com:443` or
 `*.example.com`, rather than letting it match nothing, and each call
 replaces its list, not adds to it. `withPorts` allows more ports.
 
 ```temper
-let fetchPolicy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) orelse panic();
+let fetchPolicy = UrlPolicy.fetch.withSubdomainsOf(["example.com"]) ?? panic();
 let checked = fetchPolicy.check(input);
 if (checked.url != null) { fetchUrl(checked.url.href) } else { log(checked.toString()) }
 

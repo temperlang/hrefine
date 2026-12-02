@@ -13,14 +13,12 @@ static class Program
 
     static string Parse((string Input, string? Base) pair)
     {
-        try { return Hrefine.HrefineGlobal.ParseUrl(pair.Input, pair.Base).HrefWithCredentials(); }
-        catch (Exception) { return "fail"; }
+        return Hrefine.HrefineGlobal.ParseUrl(pair.Input, pair.Base)?.HrefWithCredentials() ?? "fail";
     }
 
     static string ToAscii(string domain)
     {
-        try { return Hrefine.HrefineGlobal.DomainToAscii(domain); }
-        catch (Exception) { return "fail"; }
+        return Hrefine.HrefineGlobal.DomainToAscii(domain) ?? "fail";
     }
 
     // Nanoseconds per item, after warming up for `seconds`, running

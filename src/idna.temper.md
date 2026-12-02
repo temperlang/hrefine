@@ -18,7 +18,7 @@ The Unicode data is in [generated tables](idna-tables.temper.md).
 
 Converts `domain` to ASCII, as the URL Standard's domain to ASCII does,
 without its strict option: `Bücher.example` becomes
-`xn--bcher-kva.example`. It bubbles where the standard fails, as on a
+`xn--bcher-kva.example`. It gives null where the standard fails, as on a
 disallowed code point or an empty result. A domain that's already ASCII
 is only lowercased, even with `xn--` labels that wouldn't decode, as
 browsers do. It isn't a check: as the standard says, it passes
@@ -26,17 +26,17 @@ browsers do. It isn't a check: as the standard says, it passes
 domain; [`parseHost`](host.temper.md) checks a host, and says what kind
 it is.
 
-    export let domainToAscii(domain: String): String throws Bubble {
+    export let domainToAscii(domain: String): String? {
       if (domain.isEmpty) {
-        bubble();
+        return null;
       }
       if (isAsciiString(domain)) { asciiLowercase(domain) } else { internationalToAscii(domain) }
     }
 
-    let internationalToAscii(domain: String): String throws Bubble {
+    let internationalToAscii(domain: String): String? {
       let labels = new ListBuilder<List<Int>>();
       if (!processDomain(domain, true, labels)) {
-        bubble();
+        return null;
       }
       let out = new StringBuilder();
       for (var k = 0; k < labels.length; k += 1) {
@@ -50,12 +50,12 @@ it is.
           }
         } else {
           out.append("xn--");
-          punycodeEncode(label, out);
+          punycodeEncode(label, out) || return null;
         }
       }
       let result = out.toString();
       if (result.isEmpty) {
-        bubble();
+        return null;
       }
       result
     }
@@ -160,7 +160,7 @@ the `xn--` form, as Node and browsers do.
         var valid = true;
         if (startsWithXnDashes(label)) {
           let rest: List<Int>? = if (isAsciiLabel(label)) {
-            punycodeDecode(label, 4) orelse null
+            punycodeDecode(label, 4)
           } else {
             null
           };
@@ -798,7 +798,7 @@ Whether a label starts with `xn--`. Mapping has lowercased it already.
 ## Tests
 
     test("domain to ASCII") {
-      let ascii(domain: String): String { domainToAscii(domain) orelse "(fails)" }
+      let ascii(domain: String): String { domainToAscii(domain) ?? "(fails)" }
       assert(ascii("EXAMPLE.com") == "example.com");
       assert(ascii("Bücher.example") == "xn--bcher-kva.example");
       assert(ascii("faß.de") == "xn--fa-hia.de");
@@ -829,7 +829,7 @@ Whether a label starts with `xn--`. Mapping has lowercased it already.
         for (var i = String.begin; s.hasIndex(i); i = s.next(i)) {
           codes.add(s[i]);
         }
-        String.fromCodePoints(toNfc(codes)) orelse panic()
+        String.fromCodePoints(toNfc(codes))
       }
       assert(nfc("e\u{301}") == "\u{E9}");
       assert(nfc("a\u{323}\u{302}") == "\u{1EAD}");

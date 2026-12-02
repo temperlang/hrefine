@@ -75,18 +75,11 @@ for (const input of [
   const errors = check.errors.map((error) => `${error}`).join(", ");  // snippet: errors
   console.log(`${input}: ${check.url?.href ?? "not a URL"} (${errors})`);  // snippet: errors
 }
-// As with the built-in URL: Url.parse gives null where parseUrl throws, and
-// Url.canParse says only whether it would parse.
-console.log(`nullable parse: ${Url.parse("setup.html") === null ? "nothing" : "a URL"}`);
+// parseUrl and Url.parse give null where the built-in URL throws a
+// TypeError, so checkUrl says why, and Url.canParse says only whether it
+// would parse.
+console.log(`nullable parse: ${parseUrl("setup.html") === null ? "nothing" : "a URL"}`);
 console.log(`can parse: ${Url.canParse("setup.html")}`);
-// parseUrl throws a plain Error, with no message, so checkUrl says why.
-// (The built-in URL throws a TypeError.)
-try {
-  parseUrl("setup.html");
-  console.log("throwing parse: parsed");
-} catch {
-  console.log("throwing parse: throws");
-}
 
 section("4. International domain names");
 
@@ -95,11 +88,8 @@ const idn = parseUrl("https://Bücher.example/straße?q=ü");
 console.log(`hostname: ${idn.hostname}`);
 console.log(`href: ${idn.href}`);
 for (const domain of ["Bücher.Example", "faß.de", "☕.example", "xn--tešla"]) {
-  try {
-    console.log(`to ASCII: ${domain} -> ${domainToAscii(domain)}`);
-  } catch {
-    console.log(`to ASCII: ${domain} fails`);
-  }
+  const ascii = domainToAscii(domain);
+  console.log(ascii === null ? `to ASCII: ${domain} fails` : `to ASCII: ${domain} -> ${ascii}`);
 }
 // And back to Unicode, for showing; it never fails. Decide on the ASCII
 // form: the second is a Cyrillic а, not apple.com.
@@ -172,11 +162,11 @@ for (const input of [
 // Check hosts from configuration with parseHost, which domainToAscii isn't
 // for: it passes all three.
 for (const input of ["example.com", "0x7f.1", "exa mple.com"]) {
-  try {
-    const host = parseHost(input);
-    console.log(`host ${input}: ${host.kind} ${host.serialized}`);
-  } catch {
+  const host = parseHost(input);
+  if (host === null) {
     console.log(`host ${input}: not a host`);
+  } else {
+    console.log(`host ${input}: ${host.kind} ${host.serialized}`);
   }
 }
 
@@ -268,15 +258,12 @@ for (const input of inputs) {  // snippet: policy
   }  // snippet: policy
 }  // snippet: policy
 // withPorts allows ports beyond the default, and withHosts takes exact
-// hosts. A bad entry, such as a host with a port, throws, rather than
+// hosts. A bad entry, such as a host with a port, gives null, rather than
 // matching nothing.
 const more = policy.withPorts([8443]).check("https://example.com:8443/");
 console.log(`with port 8443: ${more.url !== null ? more.url.href : `refuse, ${more.toString()}`}`);
-try {
-  UrlPolicy.fetch.withHosts(["example.com:443"]);
-  console.log("allowlist example.com:443: taken");
-} catch {
-  console.log("allowlist example.com:443: throws");
+if (UrlPolicy.fetch.withHosts(["example.com:443"]) === null) {
+  console.log("allowlist example.com:443: refused");
 }
 
 // Strict mode refuses what the standard accepts but notes as an error, as

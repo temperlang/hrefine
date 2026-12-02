@@ -356,12 +356,12 @@ A URL's parameters, and a URL with them; JavaScript's live link is two
 steps here: read `searchParams`, change them, and `withSearchParams`.
 
     test("Search parameters: in a URL (url-searchparams, urlsearchparams-delete)") {
-      let url = parseUrl("http://www.example.com/?a=b,c") orelse panic();
+      let url = parseUrl("http://www.example.com/?a=b,c") ?? panic();
       let params = url.searchParams;
       assert(params.toString() == "a=b%2Cc");
       params.append("x", "y");
       assert(url.withSearchParams(params).href == "http://www.example.com/?a=b%2Cc&x=y");
-      let file = parseUrl("http://example.org/file?a=b&c=d") orelse panic();
+      let file = parseUrl("http://example.org/file?a=b&c=d") ?? panic();
       let changed = file.withSearch("e=f&g=h");
       assert(changed.search == "?e=f&g=h" && changed.searchParams.toString() == "e=f&g=h");
       assert(file.withSearch("?e=f&g=h").search == "?e=f&g=h");
@@ -369,17 +369,17 @@ steps here: read `searchParams`, change them, and `withSearchParams`.
       more.append("i", " j ");
       more.set("e", "updated");
       assert(changed.withSearchParams(more).search == "?e=updated&g=h&i=+j+");
-      let doubled = parseUrl("http://example.org/file??a=b&c=d") orelse panic();
+      let doubled = parseUrl("http://example.org/file??a=b&c=d") ?? panic();
       assert(doubled.search == "??a=b&c=d");
       assert(doubled.searchParams.toString() == "%3Fa=b&c=d");
       assert(file.withSearch("?").searchParams.size == 0);
-      let both = parseUrl("http://example.com/?param1&param2") orelse panic();
+      let both = parseUrl("http://example.com/?param1&param2") ?? panic();
       let gone = both.searchParams;
       gone.remove("param1");
       gone.remove("param2");
       let cleared = both.withSearchParams(gone);
       assert(cleared.href == "http://example.com/" && cleared.search == "");
-      let opaque = parseUrl("data:space    ?test#test") orelse panic();
+      let opaque = parseUrl("data:space    ?test#test") ?? panic();
       assert(opaque.searchParams.has("test"));
       let none = opaque.searchParams;
       none.remove("test");

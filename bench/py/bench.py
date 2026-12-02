@@ -27,17 +27,13 @@ domains = read_lines("domains.txt")
 
 
 def parse(pair):
-    try:
-        return hrefine.parse_url(pair[0], pair[1]).href_with_credentials()
-    except Exception:
-        return "fail"
+    url = hrefine.parse_url(pair[0], pair[1])
+    return "fail" if url is None else url.href_with_credentials()
 
 
 def to_ascii(domain):
-    try:
-        return hrefine.domain_to_ascii(domain)
-    except Exception:
-        return "fail"
+    ascii = hrefine.domain_to_ascii(domain)
+    return "fail" if ascii is None else ascii
 
 
 def rate(run, items):

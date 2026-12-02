@@ -54,7 +54,7 @@ fn main() {
 
     section("1. Parsing and reading parts");
 
-    // Failure is an Err, so a URL known to be good can take expect.
+    // Failure is None, so a URL known to be good can take expect.
     let text = "https://user:pass@EXAMPLE.com:8080/a/../b/./c?q=1#top";  // snippet: hero
     let url = parse_url(text, NO_BASE).expect("a URL");  // snippet: hero, parts
     println!("input: {text}");
@@ -98,7 +98,7 @@ fn main() {
     // check_url says why input isn't a URL, with the standard's names for
     // what's wrong and where, counted in code points from 0. The last error
     // is why it failed. Some errors don't stop a URL from parsing, as
-    // browsers accept it. It's an Err only for a base that isn't a URL.
+    // browsers accept it. It's None only for a base that isn't a URL.
     for input in [
         "https://exa mple.com",
         "http://[::1",
@@ -111,17 +111,11 @@ fn main() {
         let result = check.url().map_or("not a URL".to_string(), |url| url.href().to_string());  // snippet: errors
         println!("{input}: {result} ({})", errors.join(", "));  // snippet: errors
     }
-    // Url::parse gives None where parse_url gives Err, and Url::can_parse
-    // says only whether it would parse, as in JavaScript.
-    let nothing = Url::parse("setup.html", NO_BASE).is_none();
+    // parse_url and Url::parse give None where JavaScript's URL throws, so
+    // check_url says why, and Url::can_parse says only whether it would parse.
+    let nothing = parse_url("setup.html", NO_BASE).is_none();
     println!("nullable parse: {}", if nothing { "nothing" } else { "a URL" });
     println!("can parse: {}", Url::can_parse("setup.html", NO_BASE));
-    // parse_url's Err(temper_core::Error) says nothing of why: it shows as
-    // "bubble". So check_url says why.
-    match parse_url("setup.html", NO_BASE) {
-        Ok(_) => println!("throwing parse: parsed"),
-        Err(_) => println!("throwing parse: throws"),
-    }
 
     section("4. International domain names");
 
@@ -131,8 +125,8 @@ fn main() {
     println!("href: {}", idn.href());
     for domain in ["Bücher.Example", "faß.de", "☕.example", "xn--tešla"] {
         match domain_to_ascii(domain) {
-            Ok(ascii) => println!("to ASCII: {domain} -> {ascii}"),
-            Err(_) => println!("to ASCII: {domain} fails"),
+            Some(ascii) => println!("to ASCII: {domain} -> {ascii}"),
+            None => println!("to ASCII: {domain} fails"),
         }
     }
     // And back to Unicode, for showing; it never fails. Decide on the ASCII
@@ -197,8 +191,8 @@ fn main() {
     // isn't for: it passes all three.
     for input in ["example.com", "0x7f.1", "exa mple.com"] {
         match parse_host(input) {
-            Ok(host) => println!("host {input}: {} {}", host.kind().to_string(), host.serialized()),
-            Err(_) => println!("host {input}: not a host"),
+            Some(host) => println!("host {input}: {} {}", host.kind().to_string(), host.serialized()),
+            None => println!("host {input}: not a host"),
         }
     }
 
@@ -273,7 +267,7 @@ fn main() {
     // with no credentials and no private, loopback, or other special
     // addresses or names, and only the scheme's default port; this one adds
     // example.com or its subdomains. Reasons never show credentials. A bad
-    // allowlist entry is an Err.
+    // allowlist entry is None.
     let policy = UrlPolicy::fetch().with_subdomains_of([Arc::new("example.com".to_string())]).expect("an allowlist");  // snippet: policy
     let inputs = [
         "https://api.example.com/v1/items",
@@ -294,16 +288,15 @@ fn main() {
         }  // snippet: policy
     }  // snippet: policy
     // with_ports allows ports beyond the default, and with_hosts takes exact
-    // hosts. A bad entry, such as a host with a port, is an Err, rather than
+    // hosts. A bad entry, such as a host with a port, is None, rather than
     // matching nothing.
     let more = policy.with_ports([8443]).expect("a port").check("https://example.com:8443/");
     match more.url() {
         Some(passed) => println!("with port 8443: {}", passed.href()),
         None => println!("with port 8443: refuse, {}", more.to_string()),
     }
-    match UrlPolicy::fetch().with_hosts([Arc::new("example.com:443".to_string())]) {
-        Ok(_) => println!("allowlist example.com:443: taken"),
-        Err(_) => println!("allowlist example.com:443: throws"),
+    if UrlPolicy::fetch().with_hosts([Arc::new("example.com:443".to_string())]).is_none() {
+        println!("allowlist example.com:443: refused");
     }
 
     // Strict mode refuses what the standard accepts but notes as an error,

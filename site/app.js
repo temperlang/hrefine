@@ -47,13 +47,10 @@ const toField = (s) => s.replaceAll("\t", TAB).replaceAll("\n", NEWLINE);
  * @param {string | null} base
  */
 function readHrefine(input, base) {
-  try {
-    const check = checkUrl(input, base);
-    return { url: check.url, errors: check.errors, baseFailed: false };
-  } catch {
-    // checkUrl fails only for a base that isn't a URL.
-    return { url: null, errors: [], baseFailed: true };
-  }
+  const check = checkUrl(input, base);
+  // checkUrl gives null only for a base that isn't a URL.
+  if (check === null) return { url: null, errors: [], baseFailed: true };
+  return { url: check.url, errors: check.errors, baseFailed: false };
 }
 
 /**

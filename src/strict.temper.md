@@ -331,12 +331,12 @@ setters check `strictProblem` for every case too.
         "https://example.com/a;b=c:d@e?f/g?h", "https://example.com/a;b=c:d@e?f/g?h",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let url = parseUrl(cases[k]) orelse panic();
+        let url = parseUrl(cases[k]) ?? panic();
         assert(url.strictHref == cases[k + 1]) { "${cases[k]}: ${url.strictHref}" };
         let problem = strictProblem(url);
         assert(problem == "") { problem };
       }
-      let user = parseUrl("https://u%zz:p|q@example.com/a|b") orelse panic();
+      let user = parseUrl("https://u%zz:p|q@example.com/a|b") ?? panic();
       assert(user.strictHrefWithCredentials() == "https://u%25zz:p%7Cq@example.com/a%7Cb") {
         user.strictHrefWithCredentials()
       };
@@ -364,7 +364,7 @@ uses, so they're left out.
         "\u{E1}|", "%C3%A1|",
       ];
       for (var k = 0; k < cases.length; k += 2) {
-        let url = parseUrl("https://doesnotmatter.invalid/?${cases[k]}#${cases[k]}") orelse panic();
+        let url = parseUrl("https://doesnotmatter.invalid/?${cases[k]}#${cases[k]}") ?? panic();
         assert(url.search == "?${cases[k + 1]}" && url.hash == "#${cases[k + 1]}") { url.href };
       }
     }

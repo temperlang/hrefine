@@ -24,7 +24,6 @@ using hrefine::parseHost;
 using hrefine::parseUrl;
 using hrefine::parseUrlSource;
 using temper::core::Str;
-using temper::core::TemperBubble;
 
 void section(std::string const &title) { std::cout << "\n## " << title << "\n"; }
 
@@ -118,18 +117,10 @@ int main() {
     auto parsed = check->get_url();  // snippet: errors
     std::cout << input << ": " << (parsed ? parsed->get_href() : "not a URL") << " (" << errors << ")\n";  // snippet: errors
   }
-  // Url::parse gives nullptr where parseUrl throws, and Url::canParse says
-  // only whether it would parse, as in JavaScript.
-  std::cout << "nullable parse: " << (Url::parse("setup.html") ? "a URL" : "nothing") << "\n";
+  // parseUrl and Url::parse give nullptr where JavaScript's URL throws, so
+  // checkUrl says why, and Url::canParse says only whether it would parse.
+  std::cout << "nullable parse: " << (parseUrl("setup.html") ? "a URL" : "nothing") << "\n";
   std::cout << "can parse: " << (Url::canParse("setup.html") ? "true" : "false") << "\n";
-  // parseUrl throws temper::core::TemperBubble, whose what() is only
-  // "bubble", so checkUrl says why.
-  try {
-    parseUrl("setup.html");
-    std::cout << "throwing parse: parsed\n";
-  } catch (TemperBubble const &) {
-    std::cout << "throwing parse: throws\n";
-  }
 
   section("4. International domain names");
 
@@ -138,11 +129,10 @@ int main() {
   std::cout << "hostname: " << idn->get_hostname() << "\n";
   std::cout << "href: " << idn->get_href() << "\n";
   for (std::string domain : {"Bücher.Example", "faß.de", "☕.example", "xn--tešla"}) {
-    try {
-      // Converted before printing, so a failure prints nothing.
-      std::string ascii = domainToAscii(domain);
-      std::cout << "to ASCII: " << domain << " -> " << ascii << "\n";
-    } catch (TemperBubble const &) {
+    auto ascii = domainToAscii(domain);
+    if (ascii.has_value) {
+      std::cout << "to ASCII: " << domain << " -> " << ascii.value << "\n";
+    } else {
       std::cout << "to ASCII: " << domain << " fails\n";
     }
   }
@@ -192,10 +182,10 @@ int main() {
   // Check hosts from configuration with parseHost, which domainToAscii isn't
   // for: it passes all three.
   for (std::string input : {"example.com", "0x7f.1", "exa mple.com"}) {
-    try {
-      auto host = parseHost(input);
+    auto host = parseHost(input);
+    if (host) {
       std::cout << "host " << input << ": " << host->get_kind()->toString() << " " << host->get_serialized() << "\n";
-    } catch (TemperBubble const &) {
+    } else {
       std::cout << "host " << input << ": not a host\n";
     }
   }
@@ -293,16 +283,13 @@ int main() {
     }  // snippet: policy
   }  // snippet: policy
   // withPorts allows ports beyond the default, and withHosts takes exact
-  // hosts. A bad entry, such as a host with a port, throws, rather than
+  // hosts. A bad entry, such as a host with a port, gives nullptr, rather than
   // matching nothing.
   auto more = policy->withPorts(std::make_shared<std::vector<int32_t>>(std::vector<int32_t>{8443}))->check("https://example.com:8443/");
   auto passed = more->get_url();
   std::cout << "with port 8443: " << (passed ? passed->get_href().str() : "refuse, " + more->toString()) << "\n";
-  try {
-    UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"}));
-    std::cout << "allowlist example.com:443: taken\n";
-  } catch (TemperBubble const &) {
-    std::cout << "allowlist example.com:443: throws\n";
+  if (!UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"}))) {
+    std::cout << "allowlist example.com:443: refused\n";
   }
 
   // Strict mode refuses what the standard accepts but notes as an error, as
