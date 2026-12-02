@@ -29,7 +29,7 @@ parse.
     }
 
     let parseAgainst(input: String, base: String?): UrlRecord? {
-      let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
+      let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null)? };
       parseRecord(input, baseRecord, base != null, null)
     }
 
@@ -154,7 +154,7 @@ the same as `parseUrl`.
 The same as `checkUrl`.
 
       public static check(input: String, base: String? = null): UrlCheck? {
-        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
+        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null)? };
         let log = new ErrorLog();
         let record: UrlRecord? = parseRecord(input, baseRecord, base != null, log);
         let url: Url? = if (record == null) { null } else { Url.ofRecord(record) };
@@ -164,9 +164,9 @@ The same as `checkUrl`.
 The same as `parseUrlSource`, in [source](source.temper.md).
 
       public static parseSource(input: String, base: String? = null): UrlSource? {
-        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null) ?? return null };
+        let baseRecord = if (base == null) { noBase } else { parseRecord(base, noBase, false, null)? };
         let log = new ErrorLog();
-        let record = parseRecord(input, baseRecord, base != null, log) ?? return null;
+        let record = parseRecord(input, baseRecord, base != null, log)?;
         let pathEnd = if (log.queryStart >= 0) {
           log.queryStart - 1
         } else if (log.fragmentStart >= 0) {
@@ -416,7 +416,7 @@ without parsing this one again: `ref` is parsed with this URL as its
 base. It gives null where that fails, as `tryResolve` does.
 
       public resolve(ref: String): Url? {
-        Url.ofRecord(parseRecord(ref, toRecord(), true, null) ?? return null)
+        Url.ofRecord(parseRecord(ref, toRecord(), true, null)?)
       }
 
       public tryResolve(ref: String): Url? { resolve(ref) }
@@ -1442,7 +1442,7 @@ port). A URL with credentials or a port can't lose its host.
             noteHostSpan(log, input, pointer, bufferCount);
             url.host = runHostParser(
               buffer.toString(), !special, log, startOf(log, input, pointer, bufferCount),
-            ) ?? return null;
+            )?;
             if (log != null) {
               log.spanEnd = -1;
               log.portStart = log.hostEnd + 1;
@@ -1461,7 +1461,7 @@ port). A URL with credentials or a port can't lose its host.
             noteHostSpan(log, input, pointer, bufferCount);
             url.host = runHostParser(
               buffer.toString(), !special, log, startOf(log, input, pointer, bufferCount),
-            ) ?? return null;
+            )?;
             if (log != null) {
               log.spanEnd = -1;
             }
@@ -1638,7 +1638,7 @@ same as no host.
               noteHostSpan(log, input, pointer, bufferCount);
               let host = runHostParser(
                 text, !special, log, startOf(log, input, pointer, bufferCount),
-              ) ?? return null;
+              )?;
               if (log != null) {
                 log.spanEnd = -1;
               }

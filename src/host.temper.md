@@ -114,12 +114,12 @@ validation errors in `log`, if given, at `at`, where the host starts.
           noteAt(log, "IPv6-unclosed", at);
           return null;
         }
-        let pieces = parseIpv6(input.slice(input.next(String.begin), last), log, at) ?? return null;
+        let pieces = parseIpv6(input.slice(input.next(String.begin), last), log, at)?;
         "[${serializeIpv6(pieces)}]"
       } else if (isOpaque) {
         parseOpaqueHost(input, log, at)
       } else {
-        let host = parseDomain(input, log, at) ?? return null;
+        let host = parseDomain(input, log, at)?;
         if (log != null) {
           noteHostForm(log, input, host, at);
         }
@@ -182,7 +182,7 @@ checks for all that, and for forbidden ones.
       }
       let asciiDomain = if (!plain) {
         let decoded = utf8Decode(percentDecode(input));
-        (if (log == null) { domainToAscii(decoded) } else { domainToAsciiNoting(decoded, log, at) }) ?? return null
+        (if (log == null) { domainToAscii(decoded) } else { domainToAsciiNoting(decoded, log, at) })?
       } else if (upper) {
         asciiLowercase(input)
       } else {
@@ -197,7 +197,7 @@ checks for all that, and for forbidden ones.
         }
       }
       if (endsInANumber(asciiDomain)) {
-        serializeIpv4(parseIpv4(asciiDomain, log, at) ?? return null)
+        serializeIpv4(parseIpv4(asciiDomain, log, at)?)
       } else {
         asciiDomain
       }

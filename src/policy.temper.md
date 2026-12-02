@@ -207,7 +207,7 @@ configuration shows where the policy is built, rather than refusing or
 allowing hosts later.
 
       public withHosts(hosts: List<String>): UrlPolicy? {
-        let parsed = allowedHosts(hosts, false) ?? return null;
+        let parsed = allowedHosts(hosts, false)?;
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, parsed, domains, ports,
           origin, pathOnly,
@@ -221,7 +221,7 @@ must be a domain, since an address has no names under it; anything
 else gives null.
 
       public withSubdomainsOf(domains: List<String>): UrlPolicy? {
-        let parsed = allowedHosts(domains, true) ?? return null;
+        let parsed = allowedHosts(domains, true)?;
         new UrlPolicy(
           strict, maxLength, base, schemes, credentials, ipHosts, specialHosts, hosts, parsed, ports,
           origin, pathOnly,
@@ -344,7 +344,7 @@ isn't a domain.
       let parsed = new ListBuilder<String>();
       for (var k = 0; k < entries.length; k += 1) {
         let entry = entries[k];
-        let host = parseHost(entry) ?? return null;
+        let host = parseHost(entry)?;
         let name = withoutTrailingDot(host.serialized);
         if (
           entry.split("*").length > 1 || name == "" || withoutTrailingDot(name) != name ||
