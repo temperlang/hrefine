@@ -17,7 +17,7 @@ value; then, for each of href, origin, protocol, username, password, host, hostn
 
     let setPart(url: Url, part: String, value: String): Url throws InvalidUrl {
       when (part) {
-        "href" -> url.withHref(value);
+        "href" -> try url.withHref(value);
         "protocol" -> url.withProtocol(value);
         "username" -> url.withUsername(value);
         "password" -> url.withPassword(value);
