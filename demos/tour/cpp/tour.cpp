@@ -123,7 +123,7 @@ int main() {
   std::cout << "can parse: " << (Url::canParse("setup.html") ? "true" : "false") << "\n";
   // parseUrl gives an Expected holding an InvalidUrl, with no message, since
   // URLs can hold credentials, so checkUrl says why.
-  if (parseUrl("setup.html")) {
+  if (parseUrl("setup.html").has_value()) {
     std::cout << "throwing parse: parsed\n";
   } else {
     std::cout << "throwing parse: throws\n";
@@ -190,7 +190,7 @@ int main() {
   // for: it passes all three.
   for (std::string input : {"example.com", "0x7f.1", "exa mple.com"}) {
     auto host = parseHost(input);
-    if (host) {
+    if (host.has_value()) {
       std::cout << "host " << input << ": " << host.value()->get_kind()->toString() << " " << host.value()->get_serialized() << "\n";
     } else {
       std::cout << "host " << input << ": not a host\n";
@@ -295,7 +295,7 @@ int main() {
   auto more = policy->withPorts(std::make_shared<std::vector<int32_t>>(std::vector<int32_t>{8443})).value()->check("https://example.com:8443/");
   auto passed = more->get_url();
   std::cout << "with port 8443: " << (passed ? passed->get_href().str() : "refuse, " + more->toString()) << "\n";
-  if (UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"}))) {
+  if (UrlPolicy::fetch()->withHosts(std::make_shared<Strings>(Strings{"example.com:443"})).has_value()) {
     std::cout << "allowlist example.com:443: taken\n";
   } else {
     std::cout << "allowlist example.com:443: throws\n";
