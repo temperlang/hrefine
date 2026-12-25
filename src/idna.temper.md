@@ -80,7 +80,7 @@ tables.
 
     let internationalToUnicode(domain: String): String {
       let labels = new ListBuilder<List<Int>>();
-      processDomain(domain, false, labels);
+      _ = processDomain(domain, false, labels);
       let out = new StringBuilder();
       for (var k = 0; k < labels.length; k += 1) {
         if (k > 0) {
