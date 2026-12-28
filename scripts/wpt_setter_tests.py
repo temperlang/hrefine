@@ -43,11 +43,11 @@ def main() -> None:
             rows.append("      cases.addAll([" + ", ".join(literal(v) for v in values) + "]);")
     stride = 3 + 2 * len(GETTERS)
     setters = "\n".join(
-        f'        "{p}" -> url.with{p[0].upper()}{p[1:]}(value);' for p in data if p not in ("comment", "href"))
+        f'        "{p}" -> url.with{p[0].upper()}{p[1:]}(value),' for p in data if p not in ("comment", "href"))
     # The standard's href is Hrefine's hrefWithCredentials(), and the
     # credentials are methods.
     method = {"href": "hrefWithCredentials()", "username": "username()", "password": "password()"}
-    getters = "\n".join(f'        "{g}" -> url.{method.get(g, g)};' for g in GETTERS)
+    getters = "\n".join(f'        "{g}" -> url.{method.get(g, g)},' for g in GETTERS)
     chunks = [
         f"""
     let addSetterCases{k}(cases: ListBuilder<String>): Void {{
@@ -73,16 +73,16 @@ value; then, for each of {", ".join(GETTERS[:-1])}, and {GETTERS[-1]},
 
     let setPart(url: Url, part: String, value: String): Url throws Bubble {{
       when (part) {{
-        "href" -> url.withHref(value);
+        "href" -> url.withHref(value),
 {setters}
-        else -> panic();
+        else -> panic(),
       }}
     }}
 
     let getPart(url: Url, part: String): String {{
       when (part) {{
 {getters}
-        else -> panic();
+        else -> panic(),
       }}
     }}
 

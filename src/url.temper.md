@@ -975,8 +975,9 @@ segments, with dots possibly written as `%2e`, in either case.
 
     let isDoubleDot(s: String): Boolean {
       when (s) {
-        "..", ".%2e", ".%2E", "%2e.", "%2E.", "%2e%2e", "%2E%2E", "%2e%2E", "%2E%2e" -> true;
-        else -> false;
+        ".." or ".%2e" or ".%2E" or "%2e." or "%2E." or
+        "%2e%2e" or "%2E%2E" or "%2e%2E" or "%2E%2e" -> true,
+        else -> false,
       }
     }
 

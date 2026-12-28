@@ -308,11 +308,12 @@ domain names anyway; they're listed so the rule doesn't hang on that.
 
     let isLookalikeSymbol(c: Int): Boolean {
       when (c) {
-        0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800,
-        0x0338, 0x20E5, 0x2044, 0x2215, 0x2216, 0x2571, 0x2572, 0x29F5, 0x29F8, 0x29F9,
-        0x3033, 0xFE68, 0xFF0F, 0xFF3C, 0xFF03, 0xFF1F, 0xFE16, 0xFE56, 0xFE5F,
-        0x1F50F, 0x1F510, 0x1F511, 0x1F512, 0x1F513 -> true;
-        else -> false;
+        0x115F or 0x1160 or 0x3164 or 0xFFA0 or 0x2800 or
+        0x0338 or 0x20E5 or 0x2044 or 0x2215 or 0x2216 or
+        0x2571 or 0x2572 or 0x29F5 or 0x29F8 or 0x29F9 or
+        0x3033 or 0xFE68 or 0xFF0F or 0xFF3C or 0xFF03 or 0xFF1F or 0xFE16 or 0xFE56 or 0xFE5F or
+        0x1F50F or 0x1F510 or 0x1F511 or 0x1F512 or 0x1F513 -> true,
+        else -> false,
       }
     }
 
@@ -431,9 +432,9 @@ doesn't, since it has no popular domains to check `þ.com` against.
 
     let isShownForTld(c: Int, tld: String): Boolean {
       when (c) {
-        0xFE, 0xF0 -> tld == "is" || tld == "fo";
-        0x259 -> tld == "az";
-        else -> true;
+        0xFE or 0xF0 -> tld == "is" || tld == "fo",
+        0x259 -> tld == "az",
+        else -> true,
       }
     }
 
@@ -686,11 +687,11 @@ Each needs a code point before or after it where it says "beside" or
             c == 0x307 && (before == char'i' || before == char'j' || before == char'l')
         } else {
           when (c) {
-            0x30FD, 0x30FE -> (beforeMask & scriptKatakana) == 0;
-            0x30FC -> (beforeMask & (scriptHiragana | scriptKatakana)) == 0;
-            0x30FB -> notJapaneseBefore || !hasAfter || notJapaneseAfter;
-            0x3099, 0x309A -> true;
-            else -> false;
+            0x30FD or 0x30FE -> (beforeMask & scriptKatakana) == 0,
+            0x30FC -> (beforeMask & (scriptHiragana | scriptKatakana)) == 0,
+            0x30FB -> notJapaneseBefore || !hasAfter || notJapaneseAfter,
+            0x3099 or 0x309A -> true,
+            else -> false,
           }
         };
         if (dangerous) {

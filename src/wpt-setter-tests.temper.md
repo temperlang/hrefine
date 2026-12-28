@@ -17,34 +17,34 @@ value; then, for each of href, origin, protocol, username, password, host, hostn
 
     let setPart(url: Url, part: String, value: String): Url throws Bubble {
       when (part) {
-        "href" -> url.withHref(value);
-        "protocol" -> url.withProtocol(value);
-        "username" -> url.withUsername(value);
-        "password" -> url.withPassword(value);
-        "host" -> url.withHost(value);
-        "hostname" -> url.withHostname(value);
-        "port" -> url.withPort(value);
-        "pathname" -> url.withPathname(value);
-        "search" -> url.withSearch(value);
-        "hash" -> url.withHash(value);
-        else -> panic();
+        "href" -> url.withHref(value),
+        "protocol" -> url.withProtocol(value),
+        "username" -> url.withUsername(value),
+        "password" -> url.withPassword(value),
+        "host" -> url.withHost(value),
+        "hostname" -> url.withHostname(value),
+        "port" -> url.withPort(value),
+        "pathname" -> url.withPathname(value),
+        "search" -> url.withSearch(value),
+        "hash" -> url.withHash(value),
+        else -> panic(),
       }
     }
 
     let getPart(url: Url, part: String): String {
       when (part) {
-        "href" -> url.hrefWithCredentials();
-        "origin" -> url.origin;
-        "protocol" -> url.protocol;
-        "username" -> url.username();
-        "password" -> url.password();
-        "host" -> url.host;
-        "hostname" -> url.hostname;
-        "port" -> url.port;
-        "pathname" -> url.pathname;
-        "search" -> url.search;
-        "hash" -> url.hash;
-        else -> panic();
+        "href" -> url.hrefWithCredentials(),
+        "origin" -> url.origin,
+        "protocol" -> url.protocol,
+        "username" -> url.username(),
+        "password" -> url.password(),
+        "host" -> url.host,
+        "hostname" -> url.hostname,
+        "port" -> url.port,
+        "pathname" -> url.pathname,
+        "search" -> url.search,
+        "hash" -> url.hash,
+        else -> panic(),
       }
     }
 
